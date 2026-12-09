@@ -1,0 +1,165 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthStaff } from "@/lib/server/auth";
+import {
+  checkStaffPermission,
+  logAudit,
+  rupeesToPaise,
+} from "@/lib/server/permissions";
+import { getSupabaseAdmin } from "@/lib/server/supabase";
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = getAuthStaff(req);
+  if (!auth) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const { allowed, permissions } = await checkStaffPermission(
+    auth.role,
+    "canManageProducts"
+  );
+  if (!allowed) {
+    return NextResponse.json({ message: "Restricted" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const canEditPrices = auth.role === "ADMIN" || permissions.canViewPrices;
+  const sb = getSupabaseAdmin();
+
+  const { data: existing } = await sb
+    .from("Product")
+    .select("*, variants:Variant(*)")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!existing) {
+    return NextResponse.json({ message: "Product not found" }, { status: 404 });
+  }
+
+  const body = (await req.json()) as {
+    slug: string;
+    name: string;
+    brand: string;
+    category: string;
+    tags?: string[];
+    scentFamily: string;
+    concentration: string;
+    badge?: string | null;
+    description: string;
+    story?: string;
+    images: string[];
+    topNotes?: string[];
+    heartNotes?: string[];
+    baseNotes?: string[];
+    longevity?: string;
+    sillage?: string;
+    isActive?: boolean;
+    isFeatured?: boolean;
+    isNewArrival?: boolean;
+    variants: Array<{
+      id?: string;
+      mlSize: string;
+      price?: number;
+      mrp?: number | null;
+      stock: number;
+      sku: string;
+      lowStockThreshold?: number;
+    }>;
+  };
+
+  const existingVariants = (existing.variants ?? []) as Array<
+    Record<string, unknown>
+  >;
+  const existingMap = new Map(
+    existingVariants.map((v) => [String(v.id), v])
+  );
+  const incomingIds = new Set(
+    (body.variants ?? []).map((v) => v.id).filter(Boolean) as string[]
+  );
+  const toDelete = existingVariants
+    .map((v) => String(v.id))
+    .filter((vid) => !incomingIds.has(vid));
+
+  if (toDelete.length > 0) {
+    await sb.from("Variant").delete().in("id", toDelete);
+  }
+
+  for (const v of body.variants ?? []) {
+    const prev = v.id ? existingMap.get(v.id) : undefined;
+    if (prev) {
+      await sb
+        .from("Variant")
+        .update({
+          mlSize: v.mlSize.trim(),
+          sku: v.sku.trim(),
+          stock: v.stock,
+          lowStockThreshold:
+            v.lowStockThreshold ?? Number(prev.lowStockThreshold ?? 8),
+          pricePaise: canEditPrices
+            ? rupeesToPaise(v.price ?? 0)
+            : prev.pricePaise,
+          mrpPaise: canEditPrices
+            ? v.mrp != null
+              ? rupeesToPaise(v.mrp)
+              : null
+            : prev.mrpPaise,
+          updatedAt: new Date().toISOString(),
+        })
+        .eq("id", String(prev.id));
+    } else {
+      if (!canEditPrices) {
+        return NextResponse.json(
+          { message: "Cannot add priced variants while price visibility is OFF" },
+          { status: 403 }
+        );
+      }
+      await sb.from("Variant").insert({
+        productId: id,
+        mlSize: v.mlSize.trim(),
+        sku: v.sku.trim(),
+        stock: v.stock,
+        lowStockThreshold: v.lowStockThreshold ?? 8,
+        pricePaise: rupeesToPaise(v.price ?? 0),
+        mrpPaise: v.mrp != null ? rupeesToPaise(v.mrp) : null,
+      });
+    }
+  }
+
+  const { data: updated, error } = await sb
+    .from("Product")
+    .update({
+      slug: body.slug.trim(),
+      name: body.name.trim(),
+      brand: body.brand.trim(),
+      category: body.category.trim(),
+      tags: body.tags ?? [],
+      scentFamily: body.scentFamily.trim(),
+      concentration: body.concentration.trim(),
+      badge: body.badge ?? null,
+      description: body.description,
+      story: body.story ?? "",
+      images: body.images,
+      topNotes: body.topNotes ?? [],
+      heartNotes: body.heartNotes ?? [],
+      baseNotes: body.baseNotes ?? [],
+      longevity: body.longevity ?? "",
+      sillage: body.sillage ?? "",
+      isActive: body.isActive ?? existing.isActive,
+      isFeatured: body.isFeatured ?? existing.isFeatured,
+      isNewArrival: body.isNewArrival ?? existing.isNewArrival,
+      updatedAt: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .select("*, variants:Variant(*)")
+    .single();
+
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 400 });
+  }
+  await logAudit(auth.sub, "UPDATE_PRODUCT", "Product", id, {
+    name: updated.name,
+  });
+  return NextResponse.json(updated);
+}
+

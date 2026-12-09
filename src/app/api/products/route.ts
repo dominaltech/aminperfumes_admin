@@ -1,0 +1,205 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthStaff } from "@/lib/server/auth";
+import {
+  checkStaffPermission,
+  logAudit,
+  paiseToRupees,
+  rupeesToPaise,
+} from "@/lib/server/permissions";
+import { getSupabaseAdmin } from "@/lib/server/supabase";
+
+export const dynamic = "force-dynamic";
+
+function serializeProduct(
+  p: Record<string, unknown>,
+  canViewPrices: boolean
+) {
+  const variants = ((p.variants ?? []) as Array<Record<string, unknown>>)
+    .slice()
+    .sort((a, b) => Number(a.pricePaise ?? 0) - Number(b.pricePaise ?? 0));
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    brand: p.brand,
+    category: p.category,
+    tags: p.tags ?? [],
+    scentFamily: p.scentFamily,
+    concentration: p.concentration,
+    badge: p.badge ?? null,
+    rating: p.rating ?? 4.8,
+    reviewCount: p.reviewCount ?? 0,
+    description: p.description,
+    story: p.story ?? "",
+    images: p.images ?? [],
+    topNotes: p.topNotes ?? [],
+    heartNotes: p.heartNotes ?? [],
+    baseNotes: p.baseNotes ?? [],
+    longevity: p.longevity ?? "",
+    sillage: p.sillage ?? "",
+    isActive: p.isActive,
+    isFeatured: p.isFeatured,
+    isNewArrival: p.isNewArrival,
+    variants: variants.map((v) => ({
+      id: v.id,
+      productId: v.productId,
+      mlSize: v.mlSize,
+      price: canViewPrices ? paiseToRupees(Number(v.pricePaise ?? 0)) : null,
+      mrp:
+        canViewPrices && v.mrpPaise != null
+          ? paiseToRupees(Number(v.mrpPaise))
+          : null,
+      stock: v.stock,
+      sku: v.sku,
+      lowStockThreshold: v.lowStockThreshold,
+    })),
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const auth = getAuthStaff(req);
+  if (!auth) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const prodCheck = await checkStaffPermission(auth.role, "canManageProducts");
+  const stockCheck = await checkStaffPermission(auth.role, "canManageStock");
+  if (!prodCheck.allowed && !stockCheck.allowed) {
+    return NextResponse.json({ message: "Restricted" }, { status: 403 });
+  }
+
+  const canViewPrices =
+    auth.role === "ADMIN" || prodCheck.permissions.canViewPrices;
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("Product")
+    .select("*, variants:Variant(*)")
+    .order("isFeatured", { ascending: false })
+    .order("createdAt", { ascending: false });
+
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+  return NextResponse.json(
+    (data ?? []).map((p) =>
+      serializeProduct(p as Record<string, unknown>, canViewPrices)
+    )
+  );
+}
+
+export async function POST(req: NextRequest) {
+  const auth = getAuthStaff(req);
+  if (!auth) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const { allowed, permissions } = await checkStaffPermission(
+    auth.role,
+    "canManageProducts"
+  );
+  if (!allowed) {
+    return NextResponse.json({ message: "Restricted" }, { status: 403 });
+  }
+  if (auth.role === "MANAGER" && !permissions.canViewPrices) {
+    return NextResponse.json(
+      {
+        message:
+          "Cannot create priced products while price visibility is disabled for Managers.",
+      },
+      { status: 403 }
+    );
+  }
+
+  const body = (await req.json()) as {
+    slug: string;
+    name: string;
+    brand: string;
+    category: string;
+    tags?: string[];
+    scentFamily: string;
+    concentration: string;
+    badge?: string | null;
+    description: string;
+    story?: string;
+    images: string[];
+    topNotes?: string[];
+    heartNotes?: string[];
+    baseNotes?: string[];
+    longevity?: string;
+    sillage?: string;
+    isActive?: boolean;
+    isFeatured?: boolean;
+    isNewArrival?: boolean;
+    variants: Array<{
+      mlSize: string;
+      price?: number;
+      mrp?: number | null;
+      stock: number;
+      sku: string;
+      lowStockThreshold?: number;
+    }>;
+  };
+
+  const sb = getSupabaseAdmin();
+  const { data: product, error } = await sb
+    .from("Product")
+    .insert({
+      slug: body.slug.trim(),
+      name: body.name.trim(),
+      brand: body.brand.trim(),
+      category: body.category.trim(),
+      tags: body.tags ?? [],
+      scentFamily: body.scentFamily.trim(),
+      concentration: body.concentration.trim(),
+      badge: body.badge ?? null,
+      description: body.description,
+      story: body.story ?? "",
+      images: body.images ?? [],
+      topNotes: body.topNotes ?? [],
+      heartNotes: body.heartNotes ?? [],
+      baseNotes: body.baseNotes ?? [],
+      longevity: body.longevity ?? "",
+      sillage: body.sillage ?? "",
+      isActive: body.isActive ?? true,
+      isFeatured: body.isFeatured ?? false,
+      isNewArrival: body.isNewArrival ?? false,
+    })
+    .select("*")
+    .single();
+
+  if (error || !product) {
+    return NextResponse.json(
+      { message: error?.message ?? "Failed to create product" },
+      { status: 400 }
+    );
+  }
+
+  const { error: varErr } = await sb.from("Variant").insert(
+    (body.variants ?? []).map((v) => ({
+      productId: product.id,
+      mlSize: v.mlSize.trim(),
+      pricePaise: rupeesToPaise(v.price ?? 0),
+      mrpPaise: v.mrp != null ? rupeesToPaise(v.mrp) : null,
+      stock: v.stock,
+      sku: v.sku.trim(),
+      lowStockThreshold: v.lowStockThreshold ?? 8,
+    }))
+  );
+
+  if (varErr) {
+    await sb.from("Product").delete().eq("id", product.id);
+    return NextResponse.json({ message: varErr.message }, { status: 400 });
+  }
+
+  const { data: full } = await sb
+    .from("Product")
+    .select("*, variants:Variant(*)")
+    .eq("id", product.id)
+    .single();
+
+  await logAudit(auth.sub, "CREATE_PRODUCT", "Product", product.id, {
+    name: product.name,
+  });
+  return NextResponse.json(
+    serializeProduct((full ?? product) as Record<string, unknown>, true)
+  );
+}
+
