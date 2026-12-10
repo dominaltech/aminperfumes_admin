@@ -221,25 +221,31 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       return;
     }
     try {
-      const me = await apiFetch<{
-        user: AuthStaffUser;
-        role: StaffRole;
-        type: string;
-        managerPermissions?: ManagerPermissions;
-      }>("/auth/me");
+      const me = await Promise.race([
+        apiFetch<{
+          user: AuthStaffUser;
+          role: StaffRole;
+          type: string;
+          managerPermissions?: ManagerPermissions;
+        }>("/auth/me"),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Session timeout")), 8000)
+        ),
+      ]);
       if (me.type !== "staff") {
         clearStoredTokens();
         setStaffUser(null);
+        setReady(true);
         return;
       }
       const perms = me.managerPermissions ?? DEFAULT_MANAGER_PERMISSIONS;
       setStaffUser(me.user);
       setPermissions(perms);
-      await loadAuthorizedData(me.user, perms);
+      setReady(true);
+      void loadAuthorizedData(me.user, perms);
     } catch {
       clearStoredTokens();
       setStaffUser(null);
-    } finally {
       setReady(true);
     }
   }, [loadAuthorizedData]);

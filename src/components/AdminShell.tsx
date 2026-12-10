@@ -22,6 +22,7 @@ import {
   UserCog,
   X,
 } from "lucide-react";
+import { AdminLoginForm } from "@/components/AdminLoginForm";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { ManagerPermissions } from "@/lib/types";
 
@@ -111,22 +112,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   } = useAdminState();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  useEffect(() => {
-    if (ready && !staffUser && pathname !== "/login") {
-      router.replace("/login");
-    }
-  }, [ready, staffUser, pathname, router]);
-
   if (pathname === "/login") {
     return <>{children}</>;
   }
 
-  if (!ready || !staffUser) {
+  if (!ready) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0E0E10] text-xs uppercase tracking-[0.25em] text-[#D6B166]">
-        Verifying AMIN Staff Session...
+        Checking Session...
       </div>
     );
+  }
+
+  if (!staffUser) {
+    return <AdminLoginForm />;
   }
 
   const visibleNav = ADMIN_NAV.filter((item) => {

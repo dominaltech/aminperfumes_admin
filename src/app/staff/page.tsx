@@ -43,11 +43,14 @@ export default function AdminStaffPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !username.trim() || !password) return;
+    const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+    if (!name.trim() || !cleanPhone || !password) return;
+    const derivedUsername =
+      username.trim().toLowerCase() || `mgr.${cleanPhone}`;
     await addStaffMember({
       name: name.trim(),
-      username: username.trim().toLowerCase(),
-      phone: phone.trim(),
+      username: derivedUsername,
+      phone: cleanPhone,
       password,
       role,
     });
@@ -67,8 +70,9 @@ export default function AdminStaffPage() {
             Admin &amp; Manager Accounts
           </h1>
           <p className="text-xs text-neutral-500">
-            Create Admin or Manager logins for both the Admin Portal and Flutter
-            CRM. Manager visibility follows Settings toggles.
+            Create Manager or Admin accounts with mobile number and password
+            for both the Admin Portal and CRM PWA. Manager visibility follows
+            Settings toggles.
           </p>
         </div>
         <button
@@ -190,21 +194,21 @@ export default function AdminStaffPage() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Staff Full Name"
+              placeholder="Staff / Manager Full Name"
               className="w-full border border-[#E8E2D7] px-3 py-2"
             />
             <input
               required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Login Username (e.g. manager.rahul)"
-              className="w-full border border-[#E8E2D7] px-3 py-2"
-            />
-            <input
-              required
+              type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="10-digit Mobile (e.g. 9820123456)"
+              placeholder="10-digit Mobile Number (for login, e.g. 9820123456)"
+              className="w-full border border-[#E8E2D7] px-3 py-2"
+            />
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Login Username (optional, auto-created from mobile)"
               className="w-full border border-[#E8E2D7] px-3 py-2"
             />
             <select

@@ -63,15 +63,19 @@ export async function POST(req: NextRequest) {
     password?: string;
     role?: string;
   };
+  const cleanPhone = body.phone?.replace(/\D/g, "").slice(-10) ?? "";
+  const derivedUsername =
+    body.username?.trim().toLowerCase() || (cleanPhone ? `mgr.${cleanPhone}` : "");
+
   if (
     !body.name?.trim() ||
-    !body.username?.trim() ||
-    !body.phone?.trim() ||
+    !derivedUsername ||
+    !cleanPhone ||
     !body.password ||
     body.password.length < 6
   ) {
     return NextResponse.json(
-      { message: "Name, username, phone, and password (6+ chars) required" },
+      { message: "Name, 10-digit mobile number, and password (6+ chars) required" },
       { status: 400 }
     );
   }
@@ -85,8 +89,8 @@ export async function POST(req: NextRequest) {
     .from("User")
     .insert({
       name: body.name.trim(),
-      username: body.username.trim().toLowerCase(),
-      phone: body.phone.trim(),
+      username: derivedUsername,
+      phone: cleanPhone,
       passwordHash,
       role: targetRole,
       isActive: true,
