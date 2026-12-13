@@ -13,6 +13,7 @@ import {
   getStoredTokens,
   saveStoredTokens,
 } from "@/lib/api";
+import { compressImageToWebP } from "@/lib/image-compress";
 import {
   AnalyticsSummary,
   AuthStaffUser,
@@ -511,8 +512,13 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
   };
 
   const uploadImage = async (file: File) => {
+    const optimized = await compressImageToWebP(file, {
+      maxWidth: 1200,
+      maxHeight: 1200,
+      quality: 0.82,
+    });
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", optimized);
     const res = await apiFetch<{ url: string }>("/storage/upload", {
       method: "POST",
       body: fd,

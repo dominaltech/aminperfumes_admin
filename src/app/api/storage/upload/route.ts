@@ -25,11 +25,16 @@ export async function POST(req: NextRequest) {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const objectPath = `uploads/${Date.now()}-${safeName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
+  const contentType =
+    safeName.toLowerCase().endsWith(".webp")
+      ? "image/webp"
+      : file.type || "application/octet-stream";
 
   const { error } = await sb.storage
     .from("amin-media")
     .upload(objectPath, buffer, {
-      contentType: file.type || "application/octet-stream",
+      contentType,
+      cacheControl: "31536000",
       upsert: false,
     });
 
@@ -38,6 +43,14 @@ export async function POST(req: NextRequest) {
       { message: `Supabase Storage upload failed: ${error.message}` },
       { status: 400 }
     );
+  }
+
+  const cdnBase = process.env.NEXT_PUBLIC_CDN_BASE_URL?.replace(/\/$/, "");
+  if (cdnBase) {
+    return NextResponse.json({
+      url: `${cdnBase}/amin-media/${objectPath}`,
+      path: objectPath,
+    });
   }
 
   const { data } = sb.storage.from("amin-media").getPublicUrl(objectPath);
