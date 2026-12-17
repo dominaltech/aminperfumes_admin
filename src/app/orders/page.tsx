@@ -20,10 +20,12 @@ export default function AdminOrdersPage() {
     isAdmin,
     permissions,
     orders,
+    paymentSessions,
     updateOrderStatus,
     refundOrder,
     settings,
   } = useAdminState();
+  const [viewMode, setViewMode] = useState<"ORDERS" | "ATTEMPTS">("ORDERS");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [query, setQuery] = useState("");
   const [invoiceOrder, setInvoiceOrder] = useState<OnlineOrder | null>(null);
@@ -58,14 +60,112 @@ export default function AdminOrdersPage() {
     return true;
   });
 
+  const incompleteSessions = paymentSessions.filter((s) => s.status !== "PAID");
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-3xl font-semibold">Online Orders</h1>
-        <p className="text-xs text-neutral-500">
-          Live storefront orders from Supabase PostgreSQL.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-3xl font-semibold">Online Orders</h1>
+          <p className="text-xs text-neutral-500">
+            Live Cashfree paid orders &amp; incomplete/started checkout tracking.
+          </p>
+        </div>
+        <div className="flex rounded-lg border border-[#E8E2D7] bg-white p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setViewMode("ORDERS")}
+            className={`rounded-md px-3.5 py-1.5 ${
+              viewMode === "ORDERS"
+                ? "bg-[#0E0E10] text-[#D6B166]"
+                : "text-neutral-600"
+            }`}
+          >
+            Confirmed Orders ({orders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("ATTEMPTS")}
+            className={`rounded-md px-3.5 py-1.5 ${
+              viewMode === "ATTEMPTS"
+                ? "bg-[#0E0E10] text-[#D6B166]"
+                : "text-neutral-600"
+            }`}
+          >
+            Incomplete / Started ({incompleteSessions.length})
+          </button>
+        </div>
       </div>
+
+      {viewMode === "ATTEMPTS" ? (
+        <div className="overflow-x-auto rounded-xl border border-[#E8E2D7] bg-white">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#E8E2D7] bg-[#FAF8F4] text-[11px] uppercase tracking-wider text-neutral-500">
+              <tr>
+                <th className="px-4 py-3">Session</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">City</th>
+                <th className="px-4 py-3">Amount</th>
+                <th className="px-4 py-3">Status &amp; Reason</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F4EFE6]">
+              {incompleteSessions.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-4 py-10 text-center text-neutral-500"
+                  >
+                    No incomplete or abandoned Cashfree checkouts recorded.
+                  </td>
+                </tr>
+              ) : (
+                incompleteSessions.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-4 py-3.5">
+                      <p className="font-mono font-bold text-[11px]">
+                        {s.cashfreeOrderId}
+                      </p>
+                      <p className="text-[11px] text-neutral-500">
+                        {formatDateIST(s.createdAt)}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <p className="font-semibold">{s.customerName}</p>
+                      <p className="text-[11px] text-neutral-500">
+                        {s.customerPhone}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3.5">{s.city || "—"}</td>
+                    <td className="px-4 py-3.5 font-bold">
+                      {showPrices && s.total != null
+                        ? formatINR(s.total)
+                        : "Hidden"}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={`inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          s.status === "FAILED"
+                            ? "bg-red-50 text-red-700"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {s.status}
+                      </span>
+                      {s.failureReason && (
+                        <p className="mt-1 text-[11px] text-neutral-600">
+                          {s.failureReason}
+                        </p>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+      <>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative min-w-64 max-w-sm flex-1">
@@ -186,6 +286,8 @@ export default function AdminOrdersPage() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       {invoiceOrder && showPrices && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">

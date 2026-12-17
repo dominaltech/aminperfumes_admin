@@ -15,6 +15,7 @@ import {
 } from "@/lib/api";
 import { compressImageToWebP } from "@/lib/image-compress";
 import {
+  AdminNotificationRecord,
   AnalyticsSummary,
   AuthStaffUser,
   BannerAd,
@@ -25,6 +26,7 @@ import {
   OfflineBill,
   OnlineOrder,
   OnlineOrderStatus,
+  PaymentSessionRecord,
   Product,
   ShopSettings,
   StaffRole,
@@ -32,6 +34,20 @@ import {
   StockLedgerEntry,
   StockReason,
 } from "@/lib/types";
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) {
+    output[i] = raw.charCodeAt(i);
+  }
+  return output;
+}
+
+const DEFAULT_VAPID_PUBLIC_KEY =
+  "BMUrwIsQeEROoEHOd6sxDIEYUI7YlAD0NL0Y4xwmK5O2dzwWnv9HDy1GOg9xh0JcQtkzbRz087pTZsJP_eavcYI";
 
 interface AdminStateContextValue {
   ready: boolean;
@@ -50,6 +66,14 @@ interface AdminStateContextValue {
   staff: StaffUser[];
   settings: ShopSettings | null;
   analytics: AnalyticsSummary | null;
+  notifications: AdminNotificationRecord[];
+  paymentSessions: PaymentSessionRecord[];
+  unreadNotificationsCount: number;
+  pushSubscribed: boolean;
+  pushSupported: boolean;
+  enableWebPush: () => Promise<boolean>;
+  sendTestPush: () => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 
   loginStaff: (
     identifier: string,
@@ -112,6 +136,17 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [settings, setSettings] = useState<ShopSettings | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
+  const [notifications, setNotifications] = useState<AdminNotificationRecord[]>(
+    []
+  );
+  const [paymentSessions, setPaymentSessions] = useState<
+    PaymentSessionRecord[]
+  >([]);
+  const [vapidPublicKey, setVapidPublicKey] = useState(
+    DEFAULT_VAPID_PUBLIC_KEY
+  );
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushSupported, setPushSupported] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const isAdmin = staffUser?.role === "ADMIN";
@@ -152,6 +187,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
           couponsRes,
           staffRes,
           analyticsRes,
+          notifRes,
         ] = await Promise.all([
           safe(true, () => apiFetch<ShopSettings>("/settings"), null),
           safe(
@@ -195,6 +231,16 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
             () => apiFetch<AnalyticsSummary>("/analytics/summary"),
             null
           ),
+          safe(
+            admin || perms.canManageOrders,
+            () =>
+              apiFetch<{
+                notifications: AdminNotificationRecord[];
+                paymentSessions: PaymentSessionRecord[];
+                vapidPublicKey?: string;
+              }>("/notifications"),
+            { notifications: [], paymentSessions: [] }
+          ),
         ]);
 
         setSettings(settingsRes);
@@ -207,6 +253,9 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         setCoupons(couponsRes);
         setStaff(staffRes);
         setAnalytics(analyticsRes);
+        setNotifications(notifRes.notifications ?? []);
+        setPaymentSessions(notifRes.paymentSessions ?? []);
+        if (notifRes.vapidPublicKey) setVapidPublicKey(notifRes.vapidPublicKey);
       } finally {
         setLoadingData(false);
       }
@@ -254,6 +303,105 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      return;
+    }
+    setPushSupported(true);
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => setPushSubscribed(Boolean(sub)))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!staffUser) return;
+    if (!isAdmin && !permissions.canManageOrders) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      apiFetch<{
+        notifications: AdminNotificationRecord[];
+        paymentSessions: PaymentSessionRecord[];
+      }>("/notifications")
+        .then((res) => {
+          setNotifications(res.notifications ?? []);
+          setPaymentSessions(res.paymentSessions ?? []);
+        })
+        .catch(() => undefined);
+    }, 20000);
+    return () => window.clearInterval(id);
+  }, [staffUser, isAdmin, permissions.canManageOrders]);
+
+  const enableWebPush = async () => {
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      showToast("Web Push is not supported in this browser.");
+      return false;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        showToast("Please allow browser notifications to get instant alerts.");
+        return false;
+      }
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      const sub =
+        existing ||
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+            .buffer as ArrayBuffer,
+        }));
+      await apiFetch("/notifications/subscribe", {
+        method: "POST",
+        body: JSON.stringify(sub.toJSON()),
+      });
+      setPushSubscribed(true);
+      showToast("Instant push alerts enabled for this device!");
+      return true;
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Could not enable push alerts"
+      );
+      return false;
+    }
+  };
+
+  const sendTestPush = async () => {
+    try {
+      const res = await apiFetch<{ sent?: number; total?: number }>(
+        "/notifications/test",
+        { method: "POST" }
+      );
+      await refreshAll();
+      showToast(
+        res.total
+          ? `Test notification sent (${res.sent ?? 0}/${res.total} device(s)).`
+          : "Alert logged! Click 'Enable Push Alerts' on a device to receive browser popups."
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Test push failed");
+    }
+  };
+
+  const markAllNotificationsRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    await apiFetch("/notifications", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }).catch(() => undefined);
+  };
 
   const loginStaff = async (
     identifier: string,
@@ -549,6 +697,14 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         staff,
         settings,
         analytics,
+        notifications,
+        paymentSessions,
+        unreadNotificationsCount: notifications.filter((n) => !n.isRead).length,
+        pushSubscribed,
+        pushSupported,
+        enableWebPush,
+        sendTestPush,
+        markAllNotificationsRead,
         loginStaff,
         logoutStaff,
         refreshAll,

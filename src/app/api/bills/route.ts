@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
           variantId: it.variantId,
           productName: it.productName,
           brand: "AMIN",
-          image: "/images/prod-oud-elixir.jpg",
+          image: "",
           mlSize: it.mlSize,
           sku: it.sku,
           qty: it.qty,

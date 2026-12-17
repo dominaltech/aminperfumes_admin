@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Edit3, Lock, Plus, Search, Trash2, UploadCloud, X } from "lucide-react";
+import { Edit3, Image as ImageIcon, Lock, Plus, Search, Trash2, UploadCloud, X } from "lucide-react";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
 import {
@@ -10,18 +10,6 @@ import {
   ProductVariant,
   ScentFamily,
 } from "@/lib/types";
-
-const SAMPLE_IMAGES = [
-  "/images/prod-oud-elixir.jpg",
-  "/images/prod-cambodi-oud.jpg",
-  "/images/prod-royal-attar.jpg",
-  "/images/prod-saffron-edp.jpg",
-  "/images/prod-blue-aqua.jpg",
-  "/images/prod-emerald-oud.jpg",
-  "/images/prod-white-musk.jpg",
-  "/images/prod-bakhoor.jpg",
-  "/images/prod-gift-box.jpg",
-];
 
 export default function AdminProductsPage() {
   const {
@@ -48,7 +36,7 @@ export default function AdminProductsPage() {
   const [category, setCategory] = useState<GenderCategory>("Oud");
   const [scentFamily, setScentFamily] = useState<ScentFamily>("Oud & Woody");
   const [concentration, setConcentration] = useState("Eau de Parfum");
-  const [image, setImage] = useState(SAMPLE_IMAGES[0]);
+  const [image, setImage] = useState("");
   const [description, setDescription] = useState("");
   const [variants, setVariants] = useState<ProductVariant[]>([]);
 
@@ -85,7 +73,7 @@ export default function AdminProductsPage() {
     setCategory("Oud");
     setScentFamily("Oud & Woody");
     setConcentration("Eau de Parfum");
-    setImage(SAMPLE_IMAGES[0]);
+    setImage("");
     setDescription("");
     setVariants([
       {
@@ -110,7 +98,7 @@ export default function AdminProductsPage() {
     setCategory(p.category);
     setScentFamily(p.scentFamily);
     setConcentration(p.concentration);
-    setImage(p.images[0] ?? SAMPLE_IMAGES[0]);
+    setImage(p.images[0] ?? "");
     setDescription(p.description);
     setVariants(p.variants);
     setModalOpen(true);
@@ -180,7 +168,7 @@ export default function AdminProductsPage() {
       description:
         description.trim() || "Handcrafted luxury fragrance from AMIN Perfumes.",
       story: existing?.story ?? "",
-      images: [image],
+      images: image.trim() ? [image.trim()] : [],
       topNotes: existing?.topNotes ?? ["Saffron", "Bergamot"],
       heartNotes: existing?.heartNotes ?? ["Aged Oud", "Taif Rose"],
       baseNotes: existing?.baseNotes ?? ["Amber", "Sandalwood"],
@@ -249,11 +237,17 @@ export default function AdminProductsPage() {
                 <tr key={p.id} className="hover:bg-[#FAF8F4]/60">
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-3">
-                      <img
-                        src={p.images[0] || SAMPLE_IMAGES[0]}
-                        alt={p.name}
-                        className="h-12 w-12 rounded-md object-cover border border-[#E8E2D7]"
-                      />
+                      {p.images[0] ? (
+                        <img
+                          src={p.images[0]}
+                          alt={p.name}
+                          className="h-12 w-12 rounded-md object-cover border border-[#E8E2D7]"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-md border border-[#E8E2D7] bg-[#FAF8F4] text-neutral-400">
+                          <ImageIcon className="h-5 w-5" />
+                        </div>
+                      )}
                       <div>
                         <p className="font-semibold text-[#141414]">{p.name}</p>
                         <p className="text-[11px] text-neutral-500">
@@ -398,12 +392,13 @@ export default function AdminProductsPage() {
 
               <div>
                 <label className="font-semibold uppercase tracking-wider text-neutral-600">
-                  Image URL or Upload to Supabase Storage
+                  Product Image (Upload Photo or Image URL)
                 </label>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <input
                     value={image}
                     onChange={(e) => setImage(e.target.value)}
+                    placeholder="Upload an image or paste image URL..."
                     className="flex-1 border border-[#E8E2D7] px-3 py-2 text-sm"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-2 font-semibold hover:border-[#B88933]">
@@ -417,6 +412,22 @@ export default function AdminProductsPage() {
                     />
                   </label>
                 </div>
+                {image.trim() && (
+                  <div className="mt-2 flex items-center gap-3">
+                    <img
+                      src={image.trim()}
+                      alt="Product preview"
+                      className="h-14 w-14 rounded-md border border-[#E8E2D7] object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setImage("")}
+                      className="text-[11px] font-semibold text-red-600 hover:underline"
+                    >
+                      Remove image
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div>

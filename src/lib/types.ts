@@ -5,7 +5,9 @@ export type GenderCategory =
   | "Attar"
   | "Oud"
   | "Bakhoor"
-  | "Gift Sets";
+  | "Gift Sets"
+  | "Items"
+  | "Accessories";
 
 export type ScentFamily =
   | "Oud & Woody"
@@ -281,5 +283,33 @@ export interface AnalyticsSummary {
     CARD: number;
     SPLIT: number;
   };
+}
+
+export interface AdminNotificationRecord {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  url: string;
+  cashfreeOrderId?: string | null;
+  orderId?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  amount: number | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface PaymentSessionRecord {
+  id: string;
+  cashfreeOrderId: string;
+  customerName: string;
+  customerPhone: string;
+  city: string;
+  total: number | null;
+  status: "STARTED" | "INCOMPLETE" | "FAILED" | "PAID";
+  failureReason: string | null;
+  orderId: string | null;
+  createdAt: string;
 }
 

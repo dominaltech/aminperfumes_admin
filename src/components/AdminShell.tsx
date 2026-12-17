@@ -107,10 +107,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     isAdmin,
     products,
     orders,
+    notifications,
+    unreadNotificationsCount,
+    pushSubscribed,
+    pushSupported,
+    enableWebPush,
+    sendTestPush,
+    markAllNotificationsRead,
     logoutStaff,
     refreshAll,
   } = useAdminState();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   if (pathname === "/login") {
     return <>{children}</>;
@@ -276,6 +284,124 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Admin Payment & Order Notification Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label="Open notifications"
+                className="relative inline-flex items-center gap-1.5 rounded-full border border-[#E8E2D7] px-3 py-1.5 text-[11px] font-semibold text-neutral-700 hover:border-[#B88933]"
+              >
+                <Bell className="h-3.5 w-3.5 text-[#B88933]" />
+                <span className="hidden sm:inline">Alerts</span>
+                {unreadNotificationsCount > 0 && (
+                  <span className="rounded-full bg-[#B91C1C] px-1.5 py-0.2 text-[10px] font-bold text-white">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="fixed inset-x-3 top-16 z-50 max-h-[75vh] overflow-y-auto rounded-xl border border-[#E8E2D7] bg-white p-4 text-xs shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96">
+                  <div className="flex items-center justify-between border-b border-[#F4EFE6] pb-2.5">
+                    <div>
+                      <p className="font-serif text-base font-semibold">
+                        Order &amp; Payment Alerts
+                      </p>
+                      <p className="text-[10px] text-neutral-500">
+                        Paid, started &amp; incomplete Cashfree checkouts
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen(false)}
+                      aria-label="Close notifications"
+                      className="rounded p-1 text-neutral-400 hover:text-black"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="my-3 flex flex-wrap items-center gap-2">
+                    {pushSupported && (
+                      <button
+                        type="button"
+                        onClick={() => void enableWebPush()}
+                        className={`rounded-lg px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
+                          pushSubscribed
+                            ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "bg-[#0E0E10] text-[#D6B166] hover:bg-[#B88933] hover:text-white"
+                        }`}
+                      >
+                        {pushSubscribed
+                          ? "Push Active on Device"
+                          : "Enable Instant Push"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void sendTestPush()}
+                      className="rounded-lg border border-[#E8E2D7] px-2.5 py-1.5 text-[11px] font-semibold hover:border-[#B88933]"
+                    >
+                      Test Push
+                    </button>
+                    {unreadNotificationsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void markAllNotificationsRead()}
+                        className="ml-auto text-[11px] font-semibold text-[#B88933] underline"
+                      >
+                        Mark Read
+                      </button>
+                    )}
+                  </div>
+
+                  {notifications.length === 0 ? (
+                    <p className="py-6 text-center text-[11px] text-neutral-500">
+                      No payment or order alerts yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[#F4EFE6]">
+                      {notifications.slice(0, 15).map((n) => (
+                        <Link
+                          key={n.id}
+                          href={n.url || "/orders"}
+                          onClick={() => setNotifOpen(false)}
+                          className={`block py-2.5 hover:bg-[#FAF8F4] ${
+                            !n.isRead ? "bg-[#FAF8F4]/70 px-2 -mx-2 rounded" : ""
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                                n.type === "PAYMENT_PAID"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : n.type === "PAYMENT_INCOMPLETE" ||
+                                    n.type === "PAYMENT_FAILED"
+                                  ? "bg-red-50 text-red-700"
+                                  : "bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {n.type.replace("PAYMENT_", "")}
+                            </span>
+                            {!n.isRead && (
+                              <span className="h-2 w-2 rounded-full bg-[#B91C1C]" />
+                            )}
+                          </div>
+                          <p className="mt-1 font-semibold text-[#141414]">
+                            {n.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-neutral-600">
+                            {n.body}
+                          </p>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => void refreshAll()}
