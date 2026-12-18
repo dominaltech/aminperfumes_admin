@@ -16,7 +16,6 @@ import {
   Megaphone,
   Menu,
   Package,
-  Plus,
   Receipt,
   RefreshCw,
   Send,
@@ -565,13 +564,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <Link
-            href={showProductsTab ? "/products?new=1" : "/products"}
-            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#141414]"
+            href="/products"
+            className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              pathname.startsWith("/products")
+                ? "text-[#B88933]"
+                : "text-neutral-500"
+            }`}
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0E0E10] text-[#D6B166] shadow">
-              <Plus className="h-4 w-4" />
-            </span>
-            <span>Add Product</span>
+            <Package className="h-4 w-4" />
+            <span>Products</span>
           </Link>
 
           <Link

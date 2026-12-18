@@ -82,31 +82,47 @@ export async function PATCH(
     .filter((vid) => !incomingIds.has(vid));
 
   if (toDelete.length > 0) {
-    await sb.from("Variant").delete().in("id", toDelete);
+    const { error: delVarErr } = await sb.from("Variant").delete().in("id", toDelete);
+    if (delVarErr) {
+      await sb
+        .from("Variant")
+        .update({ isActive: false, stock: 0, updatedAt: new Date().toISOString() })
+        .in("id", toDelete);
+    }
   }
 
   for (const v of body.variants ?? []) {
     const prev = v.id ? existingMap.get(v.id) : undefined;
+    const cleanStock = Math.max(0, Math.floor(Number(v.stock) || 0));
+    const cleanPrice = Math.max(0, Number(v.price) || 0);
+    const cleanMrp =
+      v.mrp != null && Number.isFinite(Number(v.mrp)) && Number(v.mrp) > 0
+        ? Math.max(0, Number(v.mrp))
+        : null;
+
     if (prev) {
-      await sb
+      const { error: vUpdErr } = await sb
         .from("Variant")
         .update({
           mlSize: v.mlSize.trim(),
           sku: v.sku.trim(),
-          stock: v.stock,
+          stock: cleanStock,
           lowStockThreshold:
             v.lowStockThreshold ?? Number(prev.lowStockThreshold ?? 8),
           pricePaise: canEditPrices
-            ? rupeesToPaise(v.price ?? 0)
+            ? rupeesToPaise(cleanPrice)
             : prev.pricePaise,
           mrpPaise: canEditPrices
-            ? v.mrp != null
-              ? rupeesToPaise(v.mrp)
+            ? cleanMrp != null
+              ? rupeesToPaise(cleanMrp)
               : null
             : prev.mrpPaise,
           updatedAt: new Date().toISOString(),
         })
         .eq("id", String(prev.id));
+      if (vUpdErr) {
+        return NextResponse.json({ message: vUpdErr.message }, { status: 400 });
+      }
     } else {
       if (!canEditPrices) {
         return NextResponse.json(
@@ -114,15 +130,18 @@ export async function PATCH(
           { status: 403 }
         );
       }
-      await sb.from("Variant").insert({
+      const { error: vInsErr } = await sb.from("Variant").insert({
         productId: id,
         mlSize: v.mlSize.trim(),
         sku: v.sku.trim(),
-        stock: v.stock,
+        stock: cleanStock,
         lowStockThreshold: v.lowStockThreshold ?? 8,
-        pricePaise: rupeesToPaise(v.price ?? 0),
-        mrpPaise: v.mrp != null ? rupeesToPaise(v.mrp) : null,
+        pricePaise: rupeesToPaise(cleanPrice),
+        mrpPaise: cleanMrp != null ? rupeesToPaise(cleanMrp) : null,
       });
+      if (vInsErr) {
+        return NextResponse.json({ message: vInsErr.message }, { status: 400 });
+      }
     }
   }
 
