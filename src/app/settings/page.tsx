@@ -204,7 +204,10 @@ export default function AdminSettingsPage() {
 
   if (!form) {
     return (
-      <p className="text-xs text-neutral-500">Loading shop settings...</p>
+      <div className="space-y-6">
+        {DeviceSetupCard}
+        <p className="text-xs text-neutral-500">Loading shop settings...</p>
+      </div>
     );
   }
 
