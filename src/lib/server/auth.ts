@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { StaffRole } from "@/lib/types";
+import { getSupabaseAdmin } from "./supabase";
 
 export interface StaffJwtPayload {
   sub: string;
@@ -88,5 +89,24 @@ export function getAuthStaff(req: NextRequest): StaffJwtPayload | null {
   const payload = verifyJwt(header.slice(7).trim(), getAccessSecret());
   if (!payload || payload.type !== "staff") return null;
   return payload;
+}
+
+export async function requireActiveStaff(
+  req: NextRequest
+): Promise<{ sub: string; role: StaffRole } | null> {
+  const payload = getAuthStaff(req);
+  if (!payload) return null;
+  try {
+    const sb = getSupabaseAdmin();
+    const { data: user } = await sb
+      .from("User")
+      .select("id, role, isActive")
+      .eq("id", payload.sub)
+      .maybeSingle();
+    if (!user || !user.isActive) return null;
+    return { sub: user.id, role: user.role as StaffRole };
+  } catch {
+    return null;
+  }
 }
 

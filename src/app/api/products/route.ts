@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthStaff } from "@/lib/server/auth";
+import { requireActiveStaff } from "@/lib/server/auth";
 import {
   checkStaffPermission,
   logAudit,
@@ -57,7 +57,7 @@ function serializeProduct(
 }
 
 export async function GET(req: NextRequest) {
-  const auth = getAuthStaff(req);
+  const auth = await requireActiveStaff(req);
   if (!auth) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
@@ -88,12 +88,13 @@ export async function GET(req: NextRequest) {
       )
       .map((p) =>
         serializeProduct(p as Record<string, unknown>, canViewPrices)
-      )
+      ),
+    { headers: { "Cache-Control": "no-store" } }
   );
 }
 
 export async function POST(req: NextRequest) {
-  const auth = getAuthStaff(req);
+  const auth = await requireActiveStaff(req);
   if (!auth) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
