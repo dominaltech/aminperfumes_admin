@@ -94,7 +94,6 @@ const ADMIN_NAV: NavItem[] = [
     label: "Delivery Charges",
     href: "/delivery",
     icon: Truck,
-    adminOnly: true,
   },
   {
     label: "Settings",

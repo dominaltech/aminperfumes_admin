@@ -88,7 +88,7 @@ export default function AdminOrdersPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && (
+          {(isAdmin || permissions.canManageOrders) && (
             <Link
               href="/delivery"
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#C5A059] bg-white px-3 py-2 text-xs font-semibold text-[#141414] hover:bg-[#FAF8F4]"

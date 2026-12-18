@@ -6,7 +6,7 @@ import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
 
 export function DeliveryChargesCard() {
-  const { isAdmin, settings, updateSettings, showToast } = useAdminState();
+  const { staffUser, settings, updateSettings, showToast } = useAdminState();
   const [deliveryCharge, setDeliveryCharge] = useState<number>(
     settings?.deliveryCharge ?? 99
   );
@@ -29,7 +29,7 @@ export function DeliveryChargesCard() {
     }
   }, [settings]);
 
-  if (!isAdmin) return null;
+  if (!staffUser) return null;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

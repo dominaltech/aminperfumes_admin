@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
 import { logAudit, paiseToRupees } from "@/lib/server/permissions";
@@ -82,7 +81,7 @@ export async function POST(req: NextRequest) {
 
   const targetRole =
     body.role === "ADMIN" || body.role === "HELPER" ? body.role : "MANAGER";
-  const passwordHash = await bcrypt.hash(body.password, 12);
+  const passwordHash = body.password;
 
   const sb = getSupabaseAdmin();
   const { data: created, error } = await sb

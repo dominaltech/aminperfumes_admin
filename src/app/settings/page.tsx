@@ -190,6 +190,7 @@ export default function AdminSettingsPage() {
   if (!isAdmin) {
     return (
       <div className="space-y-6">
+        <DeliveryChargesCard />
         {DeviceSetupCard}
         <div className="rounded-xl border border-[#E8E2D7] bg-white p-8 text-center text-xs">
           <Lock className="mx-auto h-8 w-8 text-[#B88933]" />

@@ -38,15 +38,60 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   const auth = getAuthStaff(req);
-  if (!auth || auth.role !== "ADMIN") {
+  if (!auth || (auth.role !== "ADMIN" && auth.role !== "MANAGER")) {
     return NextResponse.json(
-      { message: "Only Admin can modify settings" },
+      { message: "Staff authorization required" },
       { status: 403 }
     );
   }
 
   const body = (await req.json()) as Record<string, unknown>;
   const current = await getShopSettingsServer();
+  const sb = getSupabaseAdmin();
+
+  if (auth.role === "MANAGER") {
+    const { data: updated, error } = await sb
+      .from("ShopSettings")
+      .update({
+        deliveryChargePaise:
+          body.deliveryCharge !== undefined
+            ? rupeesToPaise(Math.max(0, Number(body.deliveryCharge)))
+            : current.deliveryChargePaise,
+        freeDeliveryPaise:
+          body.freeDeliveryAbove !== undefined
+            ? rupeesToPaise(Math.max(0, Number(body.freeDeliveryAbove)))
+            : current.freeDeliveryPaise,
+        updatedAt: new Date().toISOString(),
+      })
+      .eq("id", "default")
+      .select("*")
+      .single();
+
+    if (error) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+
+    await logAudit(auth.sub, "UPDATE_DELIVERY_SETTINGS", "ShopSettings", "default", {
+      deliveryChargePaise: updated.deliveryChargePaise,
+      freeDeliveryPaise: updated.freeDeliveryPaise,
+    });
+
+    return NextResponse.json({
+      shopName: updated.shopName,
+      tagline: updated.tagline,
+      address: updated.address,
+      phone: updated.phone,
+      email: updated.email,
+      gstin: updated.gstin,
+      invoiceFooter: updated.invoiceFooter,
+      deliveryCharge: paiseToRupees(updated.deliveryChargePaise),
+      freeDeliveryAbove: paiseToRupees(updated.freeDeliveryPaise),
+      lowStockDefault: updated.lowStockDefault,
+      helperCanDiscount: updated.helperCanDiscount,
+      managerPermissions: mergeManagerPermissions(updated.managerPermissions),
+    });
+  }
+
   const nextPerms = body.managerPermissions
     ? mergeManagerPermissions({
         ...current.managerPermissions,
@@ -54,7 +99,6 @@ export async function PATCH(req: NextRequest) {
       })
     : current.managerPermissions;
 
-  const sb = getSupabaseAdmin();
   const { data: updated, error } = await sb
     .from("ShopSettings")
     .update({
