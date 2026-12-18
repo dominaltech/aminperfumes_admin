@@ -22,6 +22,7 @@ import {
   Send,
   Settings,
   ShoppingBag,
+  Truck,
   Users,
   UserCog,
   X,
@@ -88,6 +89,12 @@ const ADMIN_NAV: NavItem[] = [
     href: "/reports",
     icon: FileSpreadsheet,
     permKey: "canViewReports",
+  },
+  {
+    label: "Delivery Charges",
+    href: "/delivery",
+    icon: Truck,
+    adminOnly: true,
   },
   {
     label: "Settings",

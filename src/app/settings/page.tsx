@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BellRing, Download, Lock, Save, Send, ShieldCheck, Truck } from "lucide-react";
+import { BellRing, Download, Lock, Save, Send, ShieldCheck } from "lucide-react";
+import { DeliveryChargesCard } from "@/components/DeliveryChargesCard";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
 import {
@@ -88,17 +89,12 @@ export default function AdminSettingsPage() {
   } = useAdminState();
   const [form, setForm] = useState<ShopSettings | null>(settings);
   const [saving, setSaving] = useState(false);
-  const [savingDelivery, setSavingDelivery] = useState(false);
   const [enablingPush, setEnablingPush] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
-  const [lastSavedThreshold, setLastSavedThreshold] = useState(999);
 
   useEffect(() => {
     if (settings) {
       setForm(settings);
-      if (settings.freeDeliveryAbove > 0) {
-        setLastSavedThreshold(settings.freeDeliveryAbove);
-      }
     }
   }, [settings]);
 
@@ -212,6 +208,7 @@ export default function AdminSettingsPage() {
   if (!form) {
     return (
       <div className="space-y-6">
+        <DeliveryChargesCard />
         {DeviceSetupCard}
         <p className="text-xs text-neutral-500">Loading shop settings...</p>
       </div>
@@ -254,146 +251,9 @@ export default function AdminSettingsPage() {
         </p>
       </div>
 
+      <DeliveryChargesCard />
+
       {DeviceSetupCard}
-
-      {/* Dedicated Delivery Charges Card */}
-      <div className="rounded-xl border border-[#C5A059] bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E2D7] pb-3">
-          <div>
-            <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#B88933]">
-              <Truck className="h-4 w-4" /> Storefront Shipping Rules
-            </p>
-            <h2 className="mt-0.5 font-serif text-xl font-semibold">
-              Delivery Charges
-            </h2>
-            <p className="mt-1 text-xs text-neutral-500">
-              Set a delivery fee applicable to all customer orders or waive it
-              above a minimum order value.
-            </p>
-          </div>
-          <span className="rounded-full bg-[#FAF8F4] border border-[#E8E2D7] px-3 py-1 text-[10px] font-bold uppercase text-[#141414]">
-            {form.deliveryCharge <= 0
-              ? "Free Shipping for All"
-              : form.freeDeliveryAbove <= 0
-              ? `${formatINR(form.deliveryCharge)} on All Orders`
-              : `${formatINR(form.deliveryCharge)} (Free ${formatINR(form.freeDeliveryAbove)}+)`}
-          </span>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 text-xs">
-          <div>
-            <label className="font-semibold uppercase tracking-wider text-neutral-600">
-              Delivery Charge Amount (₹)
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={form.deliveryCharge}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  deliveryCharge: Math.max(0, Number(e.target.value)),
-                })
-              }
-              className="mt-1 w-full rounded border border-[#E8E2D7] px-3 py-2 text-sm font-semibold"
-            />
-            <p className="mt-1 text-[11px] text-neutral-500">
-              Enter 0 for completely free delivery on every order.
-            </p>
-          </div>
-
-          <div>
-            <label className="font-semibold uppercase tracking-wider text-neutral-600">
-              Applicability Mode
-            </label>
-            <div className="mt-1 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (form.freeDeliveryAbove > 0) {
-                    setLastSavedThreshold(form.freeDeliveryAbove);
-                  }
-                  setForm({ ...form, freeDeliveryAbove: 0 });
-                }}
-                className={`rounded border px-3 py-2 text-xs font-semibold transition-colors ${
-                  form.freeDeliveryAbove <= 0
-                    ? "border-[#0E0E10] bg-[#0E0E10] text-[#D6B166]"
-                    : "border-[#E8E2D7] bg-[#FAF8F4] text-neutral-700"
-                }`}
-              >
-                Apply to All Orders
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setForm({
-                    ...form,
-                    freeDeliveryAbove:
-                      form.freeDeliveryAbove > 0
-                        ? form.freeDeliveryAbove
-                        : lastSavedThreshold || 999,
-                  })
-                }
-                className={`rounded border px-3 py-2 text-xs font-semibold transition-colors ${
-                  form.freeDeliveryAbove > 0
-                    ? "border-[#0E0E10] bg-[#0E0E10] text-[#D6B166]"
-                    : "border-[#E8E2D7] bg-[#FAF8F4] text-neutral-700"
-                }`}
-              >
-                Free Above Amount
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {form.freeDeliveryAbove > 0 && (
-          <div className="max-w-xs text-xs">
-            <label className="font-semibold uppercase tracking-wider text-neutral-600">
-              Free Delivery Above (₹)
-            </label>
-            <input
-              type="number"
-              min={1}
-              value={form.freeDeliveryAbove}
-              onChange={(e) => {
-                const v = Math.max(1, Number(e.target.value));
-                setLastSavedThreshold(v);
-                setForm({ ...form, freeDeliveryAbove: v });
-              }}
-              className="mt-1 w-full rounded border border-[#E8E2D7] px-3 py-2 text-sm"
-            />
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F4EFE6] pt-3">
-          <p className="text-[11px] text-neutral-600">
-            {form.deliveryCharge <= 0
-              ? "Active rule: Customers pay ₹0 delivery on all storefront orders."
-              : form.freeDeliveryAbove <= 0
-              ? `Active rule: Every storefront order will be charged ${formatINR(form.deliveryCharge)} for delivery.`
-              : `Active rule: Orders below ${formatINR(form.freeDeliveryAbove)} pay ${formatINR(form.deliveryCharge)}; ${formatINR(form.freeDeliveryAbove)}+ ships free.`}
-          </p>
-          <button
-            type="button"
-            disabled={savingDelivery}
-            onClick={async () => {
-              setSavingDelivery(true);
-              try {
-                await updateSettings({
-                  deliveryCharge: Math.max(0, Number(form.deliveryCharge)),
-                  freeDeliveryAbove: Math.max(0, Number(form.freeDeliveryAbove)),
-                });
-              } finally {
-                setSavingDelivery(false);
-              }
-            }}
-            className="inline-flex items-center gap-2 rounded bg-[#0E0E10] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#D6B166] hover:bg-[#B88933] hover:text-white disabled:opacity-60"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {savingDelivery ? "Saving..." : "Save Delivery Charges"}
-          </button>
-        </div>
-      </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Manager Permission Toggles Panel */}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "amin-admin-shell-v2";
+const CACHE_NAME = "amin-admin-shell-v4";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -28,9 +28,12 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
-  // Network-first strategy so Admin UI updates apply immediately
+  // Bypass HTTP cache for page navigations and scripts so Admin deploys appear immediately
+  const isNav = event.request.mode === "navigate" || url.pathname === "/sw.js";
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(event.request, isNav ? { cache: "no-store" } : undefined).catch(() =>
+      caches.match(event.request)
+    )
   );
 });
 

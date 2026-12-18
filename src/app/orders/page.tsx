@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Lock, MapPin, Phone, Printer, RefreshCcw, Search, X } from "lucide-react";
+import Link from "next/link";
+import { Lock, MapPin, Phone, Printer, RefreshCcw, Search, Truck, X } from "lucide-react";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatDateIST, formatINR } from "@/lib/format";
 import { OnlineOrder, OnlineOrderStatus } from "@/lib/types";
@@ -86,7 +87,24 @@ export default function AdminOrdersPage() {
             Confirmed orders &amp; pending / incomplete checkout attempts.
           </p>
         </div>
-        <div className="flex rounded-lg border border-[#E8E2D7] bg-white p-1 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Link
+              href="/delivery"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C5A059] bg-white px-3 py-2 text-xs font-semibold text-[#141414] hover:bg-[#FAF8F4]"
+            >
+              <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+              Delivery Fee:{" "}
+              {settings?.deliveryCharge
+                ? `${formatINR(settings.deliveryCharge)}${
+                    settings.freeDeliveryAbove > 0
+                      ? ` (Free ${formatINR(settings.freeDeliveryAbove)}+)`
+                      : " (All Orders)"
+                  }`
+                : "Free"}
+            </Link>
+          )}
+          <div className="flex rounded-lg border border-[#E8E2D7] bg-white p-1 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setViewMode("ORDERS")}
@@ -109,6 +127,7 @@ export default function AdminOrdersPage() {
           >
             Pending / Incomplete ({incompleteSessions.length})
           </button>
+        </div>
         </div>
       </div>
 
