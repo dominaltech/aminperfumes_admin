@@ -360,18 +360,39 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       setNotificationPermission(Notification.permission);
     }
 
-    if ("serviceWorker" in navigator && "PushManager" in window) {
-      setPushSupported(true);
+    let removeControllerListener: (() => void) | undefined;
+    if ("serviceWorker" in navigator) {
+      if ("PushManager" in window) setPushSupported(true);
+      let reloading = false;
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      const onControllerChange = () => {
+        if (!hadController || reloading) return;
+        reloading = true;
+        window.location.reload();
+      };
+      navigator.serviceWorker.addEventListener(
+        "controllerchange",
+        onControllerChange
+      );
+      removeControllerListener = () =>
+        navigator.serviceWorker.removeEventListener(
+          "controllerchange",
+          onControllerChange
+        );
+
       navigator.serviceWorker
-        .register("/sw.js")
+        .register("/sw.js", { updateViaCache: "none" })
         .then(async (reg) => {
-          const sub = await reg.pushManager.getSubscription();
-          setPushSubscribed(Boolean(sub));
-          if (sub && staffUser) {
-            void apiFetch("/notifications/subscribe", {
-              method: "POST",
-              body: JSON.stringify(sub.toJSON()),
-            }).catch(() => undefined);
+          void reg.update().catch(() => undefined);
+          if ("PushManager" in window && reg.pushManager) {
+            const sub = await reg.pushManager.getSubscription();
+            setPushSubscribed(Boolean(sub));
+            if (sub && staffUser) {
+              void apiFetch("/notifications/subscribe", {
+                method: "POST",
+                body: JSON.stringify(sub.toJSON()),
+              }).catch(() => undefined);
+            }
           }
         })
         .catch(() => undefined);
@@ -380,6 +401,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
+      removeControllerListener?.();
     };
   }, [staffUser, showToast]);
 
@@ -442,7 +464,9 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         showToast("Please allow notifications in browser site settings.");
         return false;
       }
-      const reg = await navigator.serviceWorker.register("/sw.js");
+      const reg = await navigator.serviceWorker.register("/sw.js", {
+        updateViaCache: "none",
+      });
       await navigator.serviceWorker.ready;
 
       const existing = await reg.pushManager.getSubscription();
