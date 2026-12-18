@@ -33,8 +33,7 @@ export default function AdminAnalyticsPage() {
           Boutique &amp; Storefront Analytics
         </h1>
         <p className="text-xs text-neutral-500">
-          Live SKU velocity, payment mode split, and combined channel revenue
-          from Supabase.
+          Live SKU velocity, payment mode split, and combined channel revenue.
         </p>
       </div>
 

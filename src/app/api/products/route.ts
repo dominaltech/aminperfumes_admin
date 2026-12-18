@@ -80,9 +80,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ message: error.message }, { status: 500 });
   }
   return NextResponse.json(
-    (data ?? []).map((p) =>
-      serializeProduct(p as Record<string, unknown>, canViewPrices)
-    )
+    (data ?? [])
+      .filter(
+        (p) =>
+          !Array.isArray(p.tags) ||
+          !(p.tags as string[]).includes("__DELETED__")
+      )
+      .map((p) =>
+        serializeProduct(p as Record<string, unknown>, canViewPrices)
+      )
   );
 }
 

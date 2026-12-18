@@ -1,9 +1,19 @@
 "use client";
 
 import React, { useState } from "react";
-import { Lock, Megaphone, Plus, Tag, UploadCloud, X } from "lucide-react";
+import {
+  Edit3,
+  Lock,
+  Megaphone,
+  Plus,
+  Tag,
+  Trash2,
+  UploadCloud,
+  X,
+} from "lucide-react";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
+import { BannerAd, Coupon } from "@/lib/types";
 
 export default function AdminMarketingPage() {
   const {
@@ -13,14 +23,18 @@ export default function AdminMarketingPage() {
     coupons,
     toggleBannerActive,
     saveBanner,
+    deleteBanner,
     toggleCouponActive,
     saveCoupon,
+    deleteCoupon,
     uploadImage,
     showToast,
   } = useAdminState();
 
-  const [tab, setTab] = useState<"banners" | "coupons">("banners");
+  const [tab, setTab] = useState<"banners" | "coupons">("coupons");
+
   const [bannerModal, setBannerModal] = useState(false);
+  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [bTitle, setBTitle] = useState("");
   const [bEyebrow, setBEyebrow] = useState("LIMITED COLLECTION");
   const [bSubtitle, setBSubtitle] = useState("");
@@ -29,11 +43,19 @@ export default function AdminMarketingPage() {
   const [bPosition, setBPosition] = useState<"HERO" | "MID_PROMO">("HERO");
 
   const [couponModal, setCouponModal] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
   const [cCode, setCCode] = useState("");
   const [cDesc, setCDesc] = useState("");
   const [cType, setCType] = useState<"PERCENT" | "FLAT">("PERCENT");
   const [cValue, setCValue] = useState(15);
   const [cMin, setCMin] = useState(1999);
+  const [cExpiry, setCExpiry] = useState("2028-12-31");
+
+  const [confirmDelete, setConfirmDelete] = useState<{
+    kind: "banner" | "coupon";
+    id: string;
+    label: string;
+  } | null>(null);
 
   if (!isAdmin && !permissions.canManageMarketing) {
     return (
@@ -49,11 +71,34 @@ export default function AdminMarketingPage() {
     );
   }
 
+  const openNewBanner = () => {
+    setEditingBannerId(null);
+    setBEyebrow("LIMITED COLLECTION");
+    setBTitle("");
+    setBSubtitle("");
+    setBLink("/products");
+    setBImage("/images/hero-oud.jpg");
+    setBPosition("HERO");
+    setBannerModal(true);
+  };
+
+  const openEditBanner = (b: BannerAd) => {
+    setEditingBannerId(b.id);
+    setBEyebrow(b.eyebrow);
+    setBTitle(b.title);
+    setBSubtitle(b.subtitle);
+    setBLink(b.link);
+    setBImage(b.image);
+    setBPosition(b.position === "MID_PROMO" ? "MID_PROMO" : "HERO");
+    setBannerModal(true);
+  };
+
   const handleSaveBanner = async (e: React.FormEvent) => {
     e.preventDefault();
+    const isNew = !editingBannerId;
     await saveBanner(
       {
-        id: `bn-${Date.now()}`,
+        id: editingBannerId || `bn-${Date.now()}`,
         eyebrow: bEyebrow,
         title: bTitle,
         subtitle: bSubtitle || "Crafted in small heritage batches.",
@@ -67,55 +112,78 @@ export default function AdminMarketingPage() {
         sortOrder: banners.length + 1,
         isActive: true,
       },
-      true
+      isNew
     );
     setBannerModal(false);
-    setBTitle("");
-    setBSubtitle("");
+    setEditingBannerId(null);
+  };
+
+  const openNewCoupon = () => {
+    setEditingCouponId(null);
+    setCCode("");
+    setCDesc("");
+    setCType("PERCENT");
+    setCValue(15);
+    setCMin(999);
+    setCExpiry("2028-12-31");
+    setCouponModal(true);
+  };
+
+  const openEditCoupon = (c: Coupon) => {
+    setEditingCouponId(c.id);
+    setCCode(c.code);
+    setCDesc(c.description);
+    setCType(c.type);
+    setCValue(c.value);
+    setCMin(c.minOrder);
+    setCExpiry((c.expiryDate || "2028-12-31").slice(0, 10));
+    setCouponModal(true);
   };
 
   const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveCoupon({
-      id: `cp-${Date.now()}`,
-      code: cCode.trim().toUpperCase(),
-      description: cDesc,
-      type: cType,
-      value: cValue,
-      minOrder: cMin,
-      usageCount: 0,
-      expiryDate: "2028-12-31",
-      isActive: true,
-    });
+    const isNew = !editingCouponId;
+    await saveCoupon(
+      {
+        id: editingCouponId || `cp-${Date.now()}`,
+        code: cCode.trim().toUpperCase(),
+        description: cDesc,
+        type: cType,
+        value: cValue,
+        minOrder: cMin,
+        usageCount: 0,
+        expiryDate: cExpiry || "2028-12-31",
+        isActive: true,
+      },
+      isNew
+    );
     setCouponModal(false);
-    setCCode("");
-    setCDesc("");
+    setEditingCouponId(null);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!confirmDelete) return;
+    if (confirmDelete.kind === "banner") {
+      await deleteBanner(confirmDelete.id);
+    } else {
+      await deleteCoupon(confirmDelete.id);
+    }
+    setConfirmDelete(null);
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold">
+          <h1 className="font-serif text-2xl font-semibold sm:text-3xl">
             Banners, Ads &amp; Promo Coupons
           </h1>
           <p className="text-xs text-neutral-500">
-            Synced live to Customer Storefront from Supabase.
+            Synced live to your customer storefront.
           </p>
         </div>
 
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab("banners")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold uppercase ${
-              tab === "banners"
-                ? "bg-[#0E0E10] text-[#D6B166]"
-                : "border border-[#E8E2D7] bg-white"
-            }`}
-          >
-            <Megaphone className="h-3.5 w-3.5" /> Banners ({banners.length})
-          </button>
           <button
             type="button"
             onClick={() => setTab("coupons")}
@@ -127,6 +195,17 @@ export default function AdminMarketingPage() {
           >
             <Tag className="h-3.5 w-3.5" /> Coupons ({coupons.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("banners")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold uppercase ${
+              tab === "banners"
+                ? "bg-[#0E0E10] text-[#D6B166]"
+                : "border border-[#E8E2D7] bg-white"
+            }`}
+          >
+            <Megaphone className="h-3.5 w-3.5" /> Banners ({banners.length})
+          </button>
         </div>
       </div>
 
@@ -135,7 +214,7 @@ export default function AdminMarketingPage() {
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setBannerModal(true)}
+              onClick={openNewBanner}
               className="inline-flex items-center gap-2 bg-[#0E0E10] px-4 py-2.5 text-xs font-semibold uppercase text-[#D6B166]"
             >
               <Plus className="h-4 w-4" /> Create Banner Ad
@@ -157,8 +236,8 @@ export default function AdminMarketingPage() {
                     {b.position}
                   </span>
                 </div>
-                <div className="space-y-2 p-4 text-xs">
-                  <div className="flex items-start justify-between">
+                <div className="space-y-2.5 p-4 text-xs">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-[10px] font-semibold uppercase text-[#B88933]">
                         {b.eyebrow}
@@ -180,6 +259,28 @@ export default function AdminMarketingPage() {
                     </button>
                   </div>
                   <p className="text-neutral-500">{b.subtitle}</p>
+                  <div className="flex gap-2 border-t border-[#F4EFE6] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditBanner(b)}
+                      className="inline-flex items-center gap-1 rounded border border-[#E8E2D7] px-3 py-1.5 font-semibold hover:border-[#B88933]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmDelete({
+                          kind: "banner",
+                          id: b.id,
+                          label: b.title,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded border border-red-200 px-3 py-1.5 font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -190,13 +291,13 @@ export default function AdminMarketingPage() {
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setCouponModal(true)}
+              onClick={openNewCoupon}
               className="inline-flex items-center gap-2 bg-[#0E0E10] px-4 py-2.5 text-xs font-semibold uppercase text-[#D6B166]"
             >
               <Plus className="h-4 w-4" /> Create Promo Coupon
             </button>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {coupons.map((c) => (
               <div
                 key={c.id}
@@ -225,9 +326,32 @@ export default function AdminMarketingPage() {
                   • Min Order {formatINR(c.minOrder)}
                 </p>
                 <p className="text-neutral-500">{c.description}</p>
-                <p className="text-[11px] text-neutral-500">
-                  Used {c.usageCount} times
-                </p>
+                <div className="flex items-center justify-between text-[11px] text-neutral-500">
+                  <span>Used {c.usageCount} times</span>
+                  <span>Exp: {(c.expiryDate || "").slice(0, 10)}</span>
+                </div>
+                <div className="flex gap-2 border-t border-[#F4EFE6] pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditCoupon(c)}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#E8E2D7] py-1.5 font-semibold hover:border-[#B88933]"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirmDelete({
+                        kind: "coupon",
+                        id: c.id,
+                        label: c.code,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded border border-red-200 px-3 py-1.5 font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -241,7 +365,9 @@ export default function AdminMarketingPage() {
             className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[#E8E2D7] pb-3">
-              <h2 className="font-serif text-xl font-semibold">New Banner</h2>
+              <h2 className="font-serif text-xl font-semibold">
+                {editingBannerId ? "Edit Banner" : "New Banner"}
+              </h2>
               <button type="button" onClick={() => setBannerModal(false)}>
                 <X className="h-4 w-4" />
               </button>
@@ -284,7 +410,7 @@ export default function AdminMarketingPage() {
                     if (!f) return;
                     const url = await uploadImage(f);
                     setBImage(url);
-                    showToast("Banner uploaded to Supabase Storage.");
+                    showToast("Banner image uploaded.");
                   }}
                 />
               </label>
@@ -309,7 +435,7 @@ export default function AdminMarketingPage() {
               type="submit"
               className="w-full bg-[#0E0E10] py-2.5 font-semibold uppercase text-[#D6B166]"
             >
-              Publish Banner
+              {editingBannerId ? "Update Banner" : "Publish Banner"}
             </button>
           </form>
         </div>
@@ -322,7 +448,9 @@ export default function AdminMarketingPage() {
             className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[#E8E2D7] pb-3">
-              <h2 className="font-serif text-xl font-semibold">New Coupon</h2>
+              <h2 className="font-serif text-xl font-semibold">
+                {editingCouponId ? "Edit Coupon" : "New Coupon"}
+              </h2>
               <button type="button" onClick={() => setCouponModal(false)}>
                 <X className="h-4 w-4" />
               </button>
@@ -364,16 +492,55 @@ export default function AdminMarketingPage() {
                 className="border border-[#E8E2D7] px-2 py-2"
               />
             </div>
+            <div>
+              <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                Expiry Date
+              </label>
+              <input
+                type="date"
+                value={cExpiry}
+                onChange={(e) => setCExpiry(e.target.value)}
+                className="mt-1 w-full border border-[#E8E2D7] px-3 py-2"
+              />
+            </div>
             <button
               type="submit"
               className="w-full bg-[#0E0E10] py-2.5 font-semibold uppercase text-[#D6B166]"
             >
-              Create Coupon
+              {editingCouponId ? "Update Coupon" : "Create Coupon"}
             </button>
           </form>
+        </div>
+      )}
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 text-xs shadow-2xl">
+            <h2 className="font-serif text-xl font-semibold">
+              Delete {confirmDelete.kind === "banner" ? "Banner" : "Coupon"}?
+            </h2>
+            <p className="text-neutral-600">
+              Permanently remove <strong>{confirmDelete.label}</strong>?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="border border-[#E8E2D7] px-4 py-2 font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteConfirm()}
+                className="bg-red-600 px-4 py-2 font-semibold text-white"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
 }
-

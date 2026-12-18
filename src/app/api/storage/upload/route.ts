@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     return NextResponse.json(
-      { message: `Supabase Storage upload failed: ${error.message}` },
+      { message: `Media upload failed: ${error.message}` },
       { status: 400 }
     );
   }

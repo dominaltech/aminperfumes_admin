@@ -33,6 +33,11 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
     <div className="flex min-h-screen items-center justify-center bg-[#0E0E10] px-4 py-12">
       <div className="w-full max-w-md border border-white/15 bg-[#151518] p-8 text-white shadow-2xl">
         <div className="text-center">
+          <img
+            src="/amin-mark.svg"
+            alt="AMIN Perfumes"
+            className="mx-auto mb-3 h-12 w-12 rounded"
+          />
           <span className="font-serif text-3xl font-semibold tracking-[0.28em]">
             AMIN
           </span>

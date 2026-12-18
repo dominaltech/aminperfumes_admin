@@ -40,8 +40,8 @@ export default function AdminBillsPage() {
             Offline Counter Bills (CRM)
           </h1>
           <p className="text-xs text-neutral-500">
-            Bills synced from the Flutter CRM app. Cancelling restores stock
-            atomically.
+            Bills synced live from your boutique counter CRM. Cancelling restores
+            stock automatically.
           </p>
         </div>
         <div className="flex gap-1.5">

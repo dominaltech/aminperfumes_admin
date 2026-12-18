@@ -78,3 +78,79 @@ export async function GET(req: NextRequest) {
   );
 }
 
+export async function POST(req: NextRequest) {
+  const auth = getAuthStaff(req);
+  if (!auth) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const { allowed } = await checkStaffPermission(auth.role, "canViewCustomers");
+  if (!allowed) {
+    return NextResponse.json({ message: "Restricted" }, { status: 403 });
+  }
+
+  const body = (await req.json()) as {
+    name?: string;
+    phone?: string;
+    addressLine1?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  };
+
+  const cleanName = String(body.name ?? "").trim();
+  const cleanPhone = String(body.phone ?? "").replace(/\D/g, "").slice(-10);
+
+  if (!cleanName || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+    return NextResponse.json(
+      { message: "Valid customer name and 10-digit mobile number are required" },
+      { status: 400 }
+    );
+  }
+
+  const sb = getSupabaseAdmin();
+  const { data: existing } = await sb
+    .from("Customer")
+    .select("id")
+    .eq("phone", cleanPhone)
+    .maybeSingle();
+
+  if (existing) {
+    return NextResponse.json(
+      { message: "A customer with this phone number already exists" },
+      { status: 409 }
+    );
+  }
+
+  const { data: created, error } = await sb
+    .from("Customer")
+    .insert({
+      name: cleanName,
+      phone: cleanPhone,
+    })
+    .select("*")
+    .single();
+
+  if (error || !created) {
+    return NextResponse.json(
+      { message: error?.message || "Failed to create customer" },
+      { status: 400 }
+    );
+  }
+
+  if (body.addressLine1?.trim() && body.city?.trim() && body.pincode?.trim()) {
+    await sb.from("Address").insert({
+      customerId: created.id,
+      label: "Primary",
+      recipientName: cleanName,
+      phone: cleanPhone,
+      line1: body.addressLine1.trim(),
+      city: body.city.trim(),
+      state: body.state?.trim() || "Maharashtra",
+      pincode: body.pincode.replace(/\D/g, "").slice(0, 6),
+      isDefault: true,
+    });
+  }
+
+  return NextResponse.json(created, { status: 201 });
+}
+

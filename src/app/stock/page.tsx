@@ -60,8 +60,8 @@ export default function AdminStockPage() {
             Central Stock &amp; Audit Ledger
           </h1>
           <p className="text-xs text-neutral-500">
-            Single Supabase stock table shared across Website Checkout, Admin,
-            and Flutter Counter CRM.
+            Unified live stock shared across Website Storefront, Admin, and
+            Counter Billing.
           </p>
         </div>
         <div className="flex gap-2">

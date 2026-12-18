@@ -79,7 +79,7 @@ export default function AdminReportsPage() {
           Excel &amp; CSV Reports
         </h1>
         <p className="text-xs text-neutral-500">
-          Live exports queried directly from Supabase PostgreSQL.
+          Live store &amp; counter records ready for instant spreadsheet export.
         </p>
       </div>
 

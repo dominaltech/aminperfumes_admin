@@ -306,6 +306,14 @@ export interface PaymentSessionRecord {
   customerName: string;
   customerPhone: string;
   city: string;
+  address?: {
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  };
+  items?: Array<{ productName: string; mlSize: string; qty: number }>;
   total: number | null;
   status: "STARTED" | "INCOMPLETE" | "FAILED" | "PAID";
   failureReason: string | null;

@@ -71,7 +71,11 @@ interface AdminStateContextValue {
   unreadNotificationsCount: number;
   pushSubscribed: boolean;
   pushSupported: boolean;
-  enableWebPush: () => Promise<boolean>;
+  notificationPermission: NotificationPermission | "unsupported";
+  canInstallApp: boolean;
+  isAppInstalled: boolean;
+  promptInstallApp: () => Promise<boolean>;
+  enableWebPush: (forceRefresh?: boolean) => Promise<boolean>;
   sendTestPush: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
 
@@ -85,6 +89,20 @@ interface AdminStateContextValue {
 
   toggleProductActive: (productId: string) => Promise<void>;
   saveProduct: (product: Product, isNew?: boolean) => Promise<void>;
+  deleteProduct: (productId: string) => Promise<void>;
+  createCustomer: (payload: {
+    name: string;
+    phone: string;
+    addressLine1?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  }) => Promise<void>;
+  updateCustomer: (
+    customerId: string,
+    payload: { name: string; phone: string }
+  ) => Promise<void>;
+  deleteCustomer: (customerId: string) => Promise<void>;
   adjustStock: (params: {
     variantId: string;
     delta: number;
@@ -97,8 +115,10 @@ interface AdminStateContextValue {
   cancelOfflineBill: (billId: string) => Promise<void>;
   toggleBannerActive: (bannerId: string) => Promise<void>;
   saveBanner: (banner: BannerAd, isNew?: boolean) => Promise<void>;
+  deleteBanner: (bannerId: string) => Promise<void>;
   toggleCouponActive: (couponId: string) => Promise<void>;
-  saveCoupon: (coupon: Coupon) => Promise<void>;
+  saveCoupon: (coupon: Coupon, isNew?: boolean) => Promise<void>;
+  deleteCoupon: (couponId: string) => Promise<void>;
   toggleStaffActive: (staffId: string) => Promise<void>;
   addStaffMember: (member: {
     name: string;
@@ -147,6 +167,14 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
   );
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("unsupported");
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+  } | null>(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const isAdmin = staffUser?.role === "ADMIN";
@@ -305,20 +333,55 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
   }, [refreshAll]);
 
   useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      !("serviceWorker" in navigator) ||
-      !("PushManager" in window)
-    ) {
-      return;
+    if (typeof window === "undefined") return;
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      Boolean((navigator as unknown as { standalone?: boolean }).standalone);
+    setIsAppInstalled(standalone);
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(
+        e as unknown as {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+        }
+      );
+    };
+    const onInstalled = () => {
+      setIsAppInstalled(true);
+      setDeferredInstallPrompt(null);
+      showToast("AMIN Admin installed as an app.");
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+
+    if ("Notification" in window) {
+      setNotificationPermission(Notification.permission);
     }
-    setPushSupported(true);
-    navigator.serviceWorker
-      .register("/sw.js")
-      .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => setPushSubscribed(Boolean(sub)))
-      .catch(() => undefined);
-  }, []);
+
+    if ("serviceWorker" in navigator && "PushManager" in window) {
+      setPushSupported(true);
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then(async (reg) => {
+          const sub = await reg.pushManager.getSubscription();
+          setPushSubscribed(Boolean(sub));
+          if (sub && staffUser) {
+            void apiFetch("/notifications/subscribe", {
+              method: "POST",
+              body: JSON.stringify(sub.toJSON()),
+            }).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, [staffUser, showToast]);
 
   useEffect(() => {
     if (!staffUser) return;
@@ -338,37 +401,69 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     return () => window.clearInterval(id);
   }, [staffUser, isAdmin, permissions.canManageOrders]);
 
-  const enableWebPush = async () => {
+  const promptInstallApp = async () => {
+    if (isAppInstalled) {
+      showToast("AMIN Admin is already installed on this device.");
+      return true;
+    }
+    if (!deferredInstallPrompt) {
+      showToast(
+        "Open browser menu (⋮ or Share) and choose 'Add to Home screen' / 'Install app'."
+      );
+      return false;
+    }
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setIsAppInstalled(true);
+        setDeferredInstallPrompt(null);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const enableWebPush = async (forceRefresh = false) => {
     if (
       typeof window === "undefined" ||
       !("serviceWorker" in navigator) ||
       !("PushManager" in window)
     ) {
-      showToast("Web Push is not supported in this browser.");
+      showToast("Background notifications are not supported on this browser.");
       return false;
     }
     try {
       const perm = await Notification.requestPermission();
+      setNotificationPermission(perm);
       if (perm !== "granted") {
-        showToast("Please allow browser notifications to get instant alerts.");
+        showToast("Please allow notifications in browser site settings.");
         return false;
       }
       const reg = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
+
       const existing = await reg.pushManager.getSubscription();
-      const sub =
-        existing ||
+      if (existing && forceRefresh) {
+        await existing.unsubscribe().catch(() => undefined);
+      }
+
+      const activeSub =
+        (!forceRefresh && existing) ||
         (await reg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
             .buffer as ArrayBuffer,
         }));
+
       await apiFetch("/notifications/subscribe", {
         method: "POST",
-        body: JSON.stringify(sub.toJSON()),
+        body: JSON.stringify(activeSub.toJSON()),
       });
       setPushSubscribed(true);
-      showToast("Instant push alerts enabled for this device!");
+      showToast("Background push alerts enabled for this device!");
       return true;
     } catch (err) {
       showToast(
@@ -380,16 +475,23 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
 
   const sendTestPush = async () => {
     try {
-      const res = await apiFetch<{ sent?: number; total?: number }>(
-        "/notifications/test",
-        { method: "POST" }
-      );
+      const res = await apiFetch<{
+        sent?: number;
+        total?: number;
+        errors?: string[];
+      }>("/notifications/test", { method: "POST" });
       await refreshAll();
-      showToast(
-        res.total
-          ? `Test notification sent (${res.sent ?? 0}/${res.total} device(s)).`
-          : "Alert logged! Click 'Enable Push Alerts' on a device to receive browser popups."
-      );
+      if (!res.total) {
+        showToast(
+          "No active device registered yet. Tap 'Allow Notifications' first."
+        );
+      } else if ((res.sent ?? 0) === 0 && res.errors?.length) {
+        showToast(`Notification delivery failed: ${res.errors[0]}`);
+      } else {
+        showToast(
+          `Test notification sent (${res.sent ?? 0}/${res.total} device(s)).`
+        );
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Test push failed");
     }
@@ -504,6 +606,46 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     showToast(`Saved "${product.name}".`);
   };
 
+  const deleteProduct = async (productId: string) => {
+    await apiFetch(`/products/${productId}`, { method: "DELETE" });
+    await refreshAll();
+    showToast("Product removed from catalog.");
+  };
+
+  const createCustomer = async (payload: {
+    name: string;
+    phone: string;
+    addressLine1?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  }) => {
+    await apiFetch("/customers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    await refreshAll();
+    showToast(`Customer "${payload.name}" added.`);
+  };
+
+  const updateCustomer = async (
+    customerId: string,
+    payload: { name: string; phone: string }
+  ) => {
+    await apiFetch(`/customers/${customerId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    await refreshAll();
+    showToast("Customer details updated.");
+  };
+
+  const deleteCustomer = async (customerId: string) => {
+    await apiFetch(`/customers/${customerId}`, { method: "DELETE" });
+    await refreshAll();
+    showToast("Customer deleted.");
+  };
+
   const adjustStock = async (params: {
     variantId: string;
     delta: number;
@@ -516,7 +658,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       body: JSON.stringify(params),
     });
     await refreshAll();
-    showToast("Stock adjusted and recorded in Supabase ledger.");
+    showToast("Stock adjusted and recorded in audit ledger.");
   };
 
   const updateOrderStatus = async (
@@ -581,6 +723,12 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     showToast("Banner saved.");
   };
 
+  const deleteBanner = async (bannerId: string) => {
+    await apiFetch(`/marketing/banners/${bannerId}`, { method: "DELETE" });
+    await refreshAll();
+    showToast("Banner removed.");
+  };
+
   const toggleCouponActive = async (couponId: string) => {
     await apiFetch(`/marketing/coupons/${couponId}/toggle`, {
       method: "PATCH",
@@ -589,21 +737,35 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     showToast("Coupon status updated.");
   };
 
-  const saveCoupon = async (coupon: Coupon) => {
-    await apiFetch("/marketing/coupons", {
-      method: "POST",
-      body: JSON.stringify({
-        code: coupon.code,
-        description: coupon.description,
-        type: coupon.type,
-        value: coupon.value,
-        minOrder: coupon.minOrder,
-        expiryDate: coupon.expiryDate,
-        isActive: coupon.isActive,
-      }),
-    });
+  const saveCoupon = async (coupon: Coupon, isNew = true) => {
+    const payload = {
+      code: coupon.code,
+      description: coupon.description,
+      type: coupon.type,
+      value: coupon.value,
+      minOrder: coupon.minOrder,
+      expiryDate: coupon.expiryDate,
+      isActive: coupon.isActive,
+    };
+    if (isNew) {
+      await apiFetch("/marketing/coupons", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } else {
+      await apiFetch(`/marketing/coupons/${coupon.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+    }
     await refreshAll();
-    showToast(`Coupon ${coupon.code} created.`);
+    showToast(`Coupon ${coupon.code} ${isNew ? "created" : "updated"}.`);
+  };
+
+  const deleteCoupon = async (couponId: string) => {
+    await apiFetch(`/marketing/coupons/${couponId}`, { method: "DELETE" });
+    await refreshAll();
+    showToast("Coupon deleted.");
   };
 
   const toggleStaffActive = async (staffId: string) => {
@@ -656,7 +818,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         canApplyDiscounts: true,
       });
     }
-    showToast("Settings & Manager permissions saved to Supabase.");
+    showToast("Settings & Manager permissions saved.");
   };
 
   const uploadImage = async (file: File) => {
@@ -702,6 +864,10 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         unreadNotificationsCount: notifications.filter((n) => !n.isRead).length,
         pushSubscribed,
         pushSupported,
+        notificationPermission,
+        canInstallApp: Boolean(deferredInstallPrompt),
+        isAppInstalled,
+        promptInstallApp,
         enableWebPush,
         sendTestPush,
         markAllNotificationsRead,
@@ -710,14 +876,20 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         refreshAll,
         toggleProductActive,
         saveProduct,
+        deleteProduct,
+        createCustomer,
+        updateCustomer,
+        deleteCustomer,
         adjustStock,
         updateOrderStatus,
         refundOrder,
         cancelOfflineBill,
         toggleBannerActive,
         saveBanner,
+        deleteBanner,
         toggleCouponActive,
         saveCoupon,
+        deleteCoupon,
         toggleStaffActive,
         addStaffMember,
         resetStaffPassword,
@@ -730,7 +902,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     >
       {children}
       {toastMessage && (
-        <div className="no-print fixed bottom-5 right-5 z-50 border border-[#C5A059] bg-[#121212] px-5 py-3 text-xs font-medium text-white shadow-xl">
+        <div className="no-print fixed bottom-20 left-4 right-4 z-[80] border border-[#C5A059] bg-[#121212] px-4 py-3 text-center text-xs font-medium text-white shadow-xl sm:bottom-5 sm:left-auto sm:right-5 sm:max-w-sm sm:text-left">
           {toastMessage}
         </div>
       )}

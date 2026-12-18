@@ -207,12 +207,13 @@ export async function sendPushToAdminSubscribers(params: {
   }
 
   const { publicKey, privateKey, subject } = getVapidConfig();
+  const typeKey = params.type || "TEST_PUSH";
   const payloadJson = JSON.stringify({
     title: params.title,
     body: params.body,
     url: params.url || "/orders",
-    type: params.type || "TEST_PUSH",
-    tag: params.type || "amin-admin-alert",
+    type: typeKey,
+    tag: `amin-${typeKey.toLowerCase()}-${Date.now()}`,
   });
 
   let sent = 0;
@@ -243,9 +244,10 @@ export async function sendPushToAdminSubscribers(params: {
       });
       if (res.status === 404 || res.status === 410) {
         await sb.from("AdminPushSubscription").delete().eq("id", sub.id);
-        errors.push(`Removed expired subscription (${res.status})`);
+        errors.push(`Removed expired device subscription (${res.status})`);
       } else if (!res.ok) {
-        errors.push(`Push service returned ${res.status}`);
+        const errTxt = await res.text().catch(() => "");
+        errors.push(`Push service returned ${res.status}${errTxt ? `: ${errTxt.slice(0, 80)}` : ""}`);
       } else {
         sent += 1;
       }

@@ -163,3 +163,62 @@ export async function PATCH(
   return NextResponse.json(updated);
 }
 
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = getAuthStaff(req);
+  if (!auth) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const { allowed } = await checkStaffPermission(
+    auth.role,
+    "canManageProducts"
+  );
+  if (!allowed) {
+    return NextResponse.json({ message: "Restricted" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const sb = getSupabaseAdmin();
+  const { error } = await sb.from("Product").delete().eq("id", id);
+
+  if (error) {
+    const { data: prod } = await sb
+      .from("Product")
+      .select("slug, tags")
+      .eq("id", id)
+      .maybeSingle();
+
+    const existingTags = Array.isArray(prod?.tags) ? (prod.tags as string[]) : [];
+    const nextTags = existingTags.includes("__DELETED__")
+      ? existingTags
+      : [...existingTags, "__DELETED__"];
+
+    const { error: archErr } = await sb
+      .from("Product")
+      .update({
+        isActive: false,
+        tags: nextTags,
+        slug: `${prod?.slug || id}-deleted-${Date.now()}`,
+        updatedAt: new Date().toISOString(),
+      })
+      .eq("id", id);
+
+    if (archErr) {
+      return NextResponse.json(
+        { message: archErr.message || "Could not delete product" },
+        { status: 400 }
+      );
+    }
+
+    await sb
+      .from("Variant")
+      .update({ isActive: false, stock: 0, updatedAt: new Date().toISOString() })
+      .eq("productId", id);
+  }
+
+  await logAudit(auth.sub, "DELETE_PRODUCT", "Product", id);
+  return NextResponse.json({ ok: true });
+}
+

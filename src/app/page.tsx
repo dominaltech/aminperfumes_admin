@@ -90,7 +90,7 @@ export default function AdminDashboardPage() {
                 {formatINR(combinedTotal)}
               </p>
               <p className="mt-1 text-xs text-emerald-700">
-                Live from Supabase PostgreSQL
+                Live synced store &amp; counter records
               </p>
             </div>
 

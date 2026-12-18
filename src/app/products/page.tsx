@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Edit3, Image as ImageIcon, Lock, Plus, Search, Trash2, UploadCloud, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Camera, Edit3, Image as ImageIcon, Lock, Plus, Search, Trash2, UploadCloud, X } from "lucide-react";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
 import {
@@ -18,6 +18,7 @@ export default function AdminProductsPage() {
     products,
     toggleProductActive,
     saveProduct,
+    deleteProduct,
     uploadImage,
     showToast,
   } = useAdminState();
@@ -29,6 +30,7 @@ export default function AdminProductsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [isNew, setIsNew] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Product | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -90,6 +92,19 @@ export default function AdminProductsPage() {
     setModalOpen(true);
   };
 
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      canManage &&
+      showPrices &&
+      new URLSearchParams(window.location.search).get("new") === "1"
+    ) {
+      openNew();
+      window.history.replaceState(null, "", "/products");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManage, showPrices]);
+
   const openEdit = (p: Product) => {
     setIsNew(false);
     setEditingId(p.id);
@@ -111,7 +126,7 @@ export default function AdminProductsPage() {
     try {
       const url = await uploadImage(file);
       setImage(url);
-      showToast("Image uploaded to Supabase Storage.");
+      showToast("Product photo uploaded.");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -187,12 +202,11 @@ export default function AdminProductsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold">
+          <h1 className="font-serif text-2xl font-semibold sm:text-3xl">
             Products &amp; ML Variants
           </h1>
           <p className="text-xs text-neutral-500">
-            Live catalog in Supabase PostgreSQL. Edits sync to Website &amp;
-            Flutter CRM.
+            Synced live across Website Storefront &amp; Counter Billing.
           </p>
         </div>
         {showPrices && (
@@ -216,7 +230,81 @@ export default function AdminProductsPage() {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-[#E8E2D7] bg-white">
+      {/* Mobile Product Cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((p) => {
+          const totalStock = p.variants.reduce((s, v) => s + v.stock, 0);
+          return (
+            <div
+              key={p.id}
+              className="space-y-3 rounded-xl border border-[#E8E2D7] bg-white p-4 text-xs shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  {p.images[0] ? (
+                    <img
+                      src={p.images[0]}
+                      alt={p.name}
+                      className="h-12 w-12 shrink-0 rounded-md border border-[#E8E2D7] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-[#E8E2D7] bg-[#FAF8F4] text-neutral-400">
+                      <ImageIcon className="h-5 w-5" />
+                    </div>
+                  )}
+                  <div>
+                    <p className="font-semibold text-[#141414]">{p.name}</p>
+                    <p className="text-[11px] text-neutral-500">
+                      {p.category} • {totalStock} units
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void toggleProductActive(p.id)}
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
+                    p.isActive
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-neutral-100 text-neutral-500"
+                  }`}
+                >
+                  {p.isActive ? "Active" : "Hidden"}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {p.variants.map((v) => (
+                  <span
+                    key={v.id}
+                    className="rounded border border-[#E8E2D7] bg-[#FAF8F4] px-2 py-0.5 text-[11px]"
+                  >
+                    {v.mlSize}
+                    {showPrices ? ` • ${formatINR(v.price)}` : ""} ({v.stock})
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2 border-t border-[#F4EFE6] pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => openEdit(p)}
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#E8E2D7] py-1.5 font-semibold"
+                >
+                  <Edit3 className="h-3.5 w-3.5" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(p)}
+                  className="inline-flex items-center gap-1 rounded border border-red-200 px-3 py-1.5 font-semibold text-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden overflow-x-auto rounded-xl border border-[#E8E2D7] bg-white md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-[#E8E2D7] bg-[#FAF8F4] text-[11px] uppercase tracking-wider text-neutral-500">
             <tr>
@@ -287,13 +375,20 @@ export default function AdminProductsPage() {
                       {p.isActive ? "Active" : "Hidden"}
                     </button>
                   </td>
-                  <td className="px-4 py-3.5 text-right">
+                  <td className="space-x-2 px-4 py-3.5 text-right whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => openEdit(p)}
                       className="inline-flex items-center gap-1 rounded border border-[#E8E2D7] px-3 py-1.5 font-semibold hover:border-[#B88933]"
                     >
                       <Edit3 className="h-3.5 w-3.5" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(p)}
+                      className="inline-flex items-center gap-1 rounded border border-red-200 px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -402,8 +497,8 @@ export default function AdminProductsPage() {
                     className="flex-1 border border-[#E8E2D7] px-3 py-2 text-sm"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-2 font-semibold hover:border-[#B88933]">
-                    <UploadCloud className="h-4 w-4 text-[#B88933]" />
-                    {uploading ? "Uploading..." : "Upload"}
+                    <Camera className="h-4 w-4 text-[#B88933]" />
+                    {uploading ? "Uploading..." : "Camera / Gallery"}
                     <input
                       type="file"
                       accept="image/*"
@@ -538,10 +633,42 @@ export default function AdminProductsPage() {
                   type="submit"
                   className="bg-[#0E0E10] px-6 py-2.5 font-semibold uppercase tracking-wider text-[#D6B166] hover:bg-[#B88933] hover:text-white"
                 >
-                  Save to Supabase
+                  Save Product
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 text-xs shadow-2xl">
+            <h2 className="font-serif text-xl font-semibold">
+              Delete Product?
+            </h2>
+            <p className="text-neutral-600">
+              Remove <strong>{confirmDelete.name}</strong> from your live catalog?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="border border-[#E8E2D7] px-4 py-2 font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await deleteProduct(confirmDelete.id);
+                  setConfirmDelete(null);
+                }}
+                className="bg-red-600 px-4 py-2 font-semibold text-white"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

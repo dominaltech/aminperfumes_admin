@@ -13,17 +13,16 @@ export async function POST(req: NextRequest) {
   await sb.from("AdminNotification").insert({
     type: "TEST_PUSH",
     title: "Test Alert — AMIN Perfumes",
-    body: "Push notifications are active for paid, incomplete, and started Cashfree orders.",
+    body: "Background alerts are active for pending payments and paid storefront orders.",
     url: "/orders",
   });
 
   const result = await sendPushToAdminSubscribers({
     title: "Test Alert — AMIN Perfumes",
-    body: "Instant order & incomplete payment notifications are active.",
+    body: "Instant order & pending payment notifications are active on this device.",
     url: "/orders",
     type: "TEST_PUSH",
   });
 
   return NextResponse.json({ ok: true, ...result });
 }
-

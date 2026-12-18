@@ -56,18 +56,67 @@ export async function GET(req: NextRequest) {
     createdAt: n.createdAt,
   }));
 
-  const paymentSessions = (sessRes.error ? [] : sessRes.data ?? []).map((s) => ({
-    id: s.id,
-    cashfreeOrderId: s.cashfreeOrderId,
-    customerName: s.customerName,
-    customerPhone: s.customerPhone,
-    city: (s.shippingAddress as { city?: string } | null)?.city || "",
-    total: showPrices ? paiseToRupees(s.totalPaise) : null,
-    status: s.status,
-    failureReason: s.failureReason || null,
-    orderId: s.orderId || null,
-    createdAt: s.createdAt,
-  }));
+  const rawSessions = sessRes.error ? [] : sessRes.data ?? [];
+  const variantIds = Array.from(
+    new Set(
+      rawSessions.flatMap((s) =>
+        Array.isArray(s.items)
+          ? (s.items as Array<{ variantId?: string }>)
+              .map((it) => it.variantId)
+              .filter(Boolean)
+          : []
+      )
+    )
+  ) as string[];
+
+  const variantLookup = new Map<string, { productName: string; mlSize: string }>();
+  if (variantIds.length > 0) {
+    const { data: vRows } = await sb
+      .from("Variant")
+      .select("id, mlSize, product:Product(name)")
+      .in("id", variantIds);
+    for (const v of vRows ?? []) {
+      const prod = v.product as { name?: string } | null;
+      variantLookup.set(String(v.id), {
+        productName: prod?.name || "Fragrance",
+        mlSize: String(v.mlSize || ""),
+      });
+    }
+  }
+
+  const paymentSessions = rawSessions.map((s) => {
+    const addr = (s.shippingAddress ?? {}) as {
+      line1?: string;
+      line2?: string;
+      city?: string;
+      state?: string;
+      pincode?: string;
+    };
+    const items = (Array.isArray(s.items) ? s.items : []).map(
+      (it: { variantId?: string; qty?: number }) => {
+        const meta = it.variantId ? variantLookup.get(String(it.variantId)) : undefined;
+        return {
+          productName: meta?.productName || "Fragrance",
+          mlSize: meta?.mlSize || "",
+          qty: Number(it.qty ?? 1),
+        };
+      }
+    );
+    return {
+      id: s.id,
+      cashfreeOrderId: s.cashfreeOrderId,
+      customerName: s.customerName,
+      customerPhone: s.customerPhone,
+      city: addr.city || "",
+      address: addr,
+      items,
+      total: showPrices ? paiseToRupees(s.totalPaise) : null,
+      status: s.status,
+      failureReason: s.failureReason || null,
+      orderId: s.orderId || null,
+      createdAt: s.createdAt,
+    };
+  });
 
   return NextResponse.json({
     notifications,
