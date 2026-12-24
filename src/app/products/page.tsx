@@ -325,6 +325,18 @@ export default function AdminProductsPage() {
         showPrices && v.mrp != null && Number(v.mrp) > 0
           ? Number(v.mrp)
           : null,
+      weightGrams:
+        v.weightGrams != null && Number(v.weightGrams) > 0
+          ? Math.round(Number(v.weightGrams))
+          : null,
+      lengthCm:
+        v.lengthCm != null && Number(v.lengthCm) > 0 ? Number(v.lengthCm) : null,
+      breadthCm:
+        v.breadthCm != null && Number(v.breadthCm) > 0
+          ? Number(v.breadthCm)
+          : null,
+      heightCm:
+        v.heightCm != null && Number(v.heightCm) > 0 ? Number(v.heightCm) : null,
     }));
 
     const existing = products.find((p) => p.id === editingId);
@@ -936,6 +948,30 @@ export default function AdminProductsPage() {
                             }
                             placeholder="Stock"
                             className="mt-0.5 w-full rounded border border-[#E8E2D7] bg-white px-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-1">
+                        <div className="max-w-[160px]">
+                          <span className="block text-[10px] font-semibold uppercase text-neutral-500">
+                            Weight (g)
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={v.weightGrams ?? ""}
+                            onChange={(e) =>
+                              updateVariantField(
+                                idx,
+                                "weightGrams",
+                                e.target.value === ""
+                                  ? null
+                                  : Math.max(1, Number(e.target.value))
+                              )
+                            }
+                            placeholder="Default"
+                            className="mt-0.5 w-full rounded border border-[#E8E2D7] bg-white px-2 py-1 text-[11px]"
                           />
                         </div>
                       </div>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
 import { logAudit } from "@/lib/server/permissions";
+import { cancelShipprimeForOrder, getShipprimeCredentials } from "@/lib/server/shipprime";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export async function POST(
@@ -69,7 +70,18 @@ export async function POST(
     return NextResponse.json({ message: error.message }, { status: 400 });
   }
 
-  await logAudit(auth.sub, "REFUND_ORDER", "Order", id);
-  return NextResponse.json({ ok: true });
+  let shipprimeNote: string | null = null;
+  if (getShipprimeCredentials().configured) {
+    try {
+      const res = await cancelShipprimeForOrder(id);
+      shipprimeNote = res.note;
+    } catch (spErr) {
+      shipprimeNote =
+        spErr instanceof Error ? spErr.message : "ShipPrime cancel note";
+    }
+  }
+
+  await logAudit(auth.sub, "REFUND_ORDER", "Order", id, { shipprimeNote });
+  return NextResponse.json({ ok: true, shipprimeNote });
 }
 

@@ -65,6 +65,10 @@ export async function PATCH(
       stock: number;
       sku: string;
       lowStockThreshold?: number;
+      weightGrams?: number | null;
+      lengthCm?: number | null;
+      breadthCm?: number | null;
+      heightCm?: number | null;
     }>;
   };
 
@@ -100,6 +104,30 @@ export async function PATCH(
         ? Math.max(0, Number(v.mrp))
         : null;
 
+    const cleanWeightGrams =
+      v.weightGrams != null && Number(v.weightGrams) > 0
+        ? Math.round(Number(v.weightGrams))
+        : null;
+    const cleanLengthCm =
+      v.lengthCm != null && Number(v.lengthCm) > 0 ? Number(v.lengthCm) : null;
+    const cleanBreadthCm =
+      v.breadthCm != null && Number(v.breadthCm) > 0 ? Number(v.breadthCm) : null;
+    const cleanHeightCm =
+      v.heightCm != null && Number(v.heightCm) > 0 ? Number(v.heightCm) : null;
+
+    const shippingUpdateFields =
+      v.weightGrams !== undefined ||
+      v.lengthCm !== undefined ||
+      v.breadthCm !== undefined ||
+      v.heightCm !== undefined
+        ? {
+            weightGrams: cleanWeightGrams,
+            lengthCm: cleanLengthCm,
+            breadthCm: cleanBreadthCm,
+            heightCm: cleanHeightCm,
+          }
+        : {};
+
     if (prev) {
       const { error: vUpdErr } = await sb
         .from("Variant")
@@ -117,6 +145,7 @@ export async function PATCH(
               ? rupeesToPaise(cleanMrp)
               : null
             : prev.mrpPaise,
+          ...shippingUpdateFields,
           updatedAt: new Date().toISOString(),
         })
         .eq("id", String(prev.id));
@@ -138,6 +167,7 @@ export async function PATCH(
         lowStockThreshold: v.lowStockThreshold ?? 8,
         pricePaise: rupeesToPaise(cleanPrice),
         mrpPaise: cleanMrp != null ? rupeesToPaise(cleanMrp) : null,
+        ...shippingUpdateFields,
       });
       if (vInsErr) {
         return NextResponse.json({ message: vInsErr.message }, { status: 400 });

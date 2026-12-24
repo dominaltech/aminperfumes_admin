@@ -52,6 +52,10 @@ function serializeProduct(
       stock: v.stock,
       sku: v.sku,
       lowStockThreshold: v.lowStockThreshold,
+      weightGrams: v.weightGrams != null ? Number(v.weightGrams) : null,
+      lengthCm: v.lengthCm != null ? Number(v.lengthCm) : null,
+      breadthCm: v.breadthCm != null ? Number(v.breadthCm) : null,
+      heightCm: v.heightCm != null ? Number(v.heightCm) : null,
     })),
   };
 }
@@ -142,6 +146,10 @@ export async function POST(req: NextRequest) {
       stock: number;
       sku: string;
       lowStockThreshold?: number;
+      weightGrams?: number | null;
+      lengthCm?: number | null;
+      breadthCm?: number | null;
+      heightCm?: number | null;
     }>;
   };
 
@@ -188,6 +196,18 @@ export async function POST(req: NextRequest) {
       stock: v.stock,
       sku: v.sku.trim(),
       lowStockThreshold: v.lowStockThreshold ?? 8,
+      ...(v.weightGrams != null && Number(v.weightGrams) > 0
+        ? { weightGrams: Math.round(Number(v.weightGrams)) }
+        : {}),
+      ...(v.lengthCm != null && Number(v.lengthCm) > 0
+        ? { lengthCm: Number(v.lengthCm) }
+        : {}),
+      ...(v.breadthCm != null && Number(v.breadthCm) > 0
+        ? { breadthCm: Number(v.breadthCm) }
+        : {}),
+      ...(v.heightCm != null && Number(v.heightCm) > 0
+        ? { heightCm: Number(v.heightCm) }
+        : {}),
     }))
   );
 

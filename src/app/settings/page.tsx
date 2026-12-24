@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { BellRing, Download, Lock, Save, Send, ShieldCheck } from "lucide-react";
 import { DeliveryChargesCard } from "@/components/DeliveryChargesCard";
+import { ShipprimeSettingsCard } from "@/components/ShipprimeSettingsCard";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
 import {
@@ -191,6 +192,7 @@ export default function AdminSettingsPage() {
     return (
       <div className="space-y-6">
         <DeliveryChargesCard />
+        <ShipprimeSettingsCard />
         {DeviceSetupCard}
         <div className="rounded-xl border border-[#E8E2D7] bg-white p-8 text-center text-xs">
           <Lock className="mx-auto h-8 w-8 text-[#B88933]" />
@@ -210,6 +212,7 @@ export default function AdminSettingsPage() {
     return (
       <div className="space-y-6">
         <DeliveryChargesCard />
+        <ShipprimeSettingsCard />
         {DeviceSetupCard}
         <p className="text-xs text-neutral-500">Loading shop settings...</p>
       </div>
@@ -253,6 +256,8 @@ export default function AdminSettingsPage() {
       </div>
 
       <DeliveryChargesCard />
+
+      <ShipprimeSettingsCard />
 
       {DeviceSetupCard}
 

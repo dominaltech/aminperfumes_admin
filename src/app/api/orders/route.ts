@@ -67,6 +67,31 @@ export async function GET(req: NextRequest) {
         orderStatus: o.orderStatus,
         address: addr,
         createdAt: o.createdAt,
+        shippingProvider: o.shippingProvider ?? "SHIPPRIME",
+        shipprimeOrderId:
+          o.shipprimeOrderId != null ? Number(o.shipprimeOrderId) : null,
+        awbCode: o.awbCode ?? null,
+        courierName: o.courierName ?? null,
+        shipprimeStatus: o.shipprimeStatus ?? null,
+        shipprimeZone: o.shipprimeZone ?? null,
+        shippingRate:
+          showPrices && o.shippingRatePaise != null
+            ? paiseToRupees(Number(o.shippingRatePaise))
+            : null,
+        estimatedDelivery: o.estimatedDelivery ?? null,
+        trackingUrl: o.trackingUrl ?? null,
+        labelUrl: o.labelUrl ?? null,
+        packageWeightKg:
+          o.packageWeightKg != null ? Number(o.packageWeightKg) : null,
+        packageLengthCm:
+          o.packageLengthCm != null ? Number(o.packageLengthCm) : null,
+        packageBreadthCm:
+          o.packageBreadthCm != null ? Number(o.packageBreadthCm) : null,
+        packageHeightCm:
+          o.packageHeightCm != null ? Number(o.packageHeightCm) : null,
+        trackingEvents: Array.isArray(o.trackingEvents) ? o.trackingEvents : [],
+        shipprimeSyncError: o.shipprimeSyncError ?? null,
+        shipprimeUpdatedAt: o.shipprimeUpdatedAt ?? null,
       };
     })
   );

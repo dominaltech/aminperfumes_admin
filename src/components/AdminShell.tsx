@@ -90,7 +90,7 @@ const ADMIN_NAV: NavItem[] = [
     permKey: "canViewReports",
   },
   {
-    label: "Delivery Charges",
+    label: "Delivery & ShipPrime",
     href: "/delivery",
     icon: Truck,
   },
@@ -473,6 +473,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                               >
                                 {n.type === "PAYMENT_STARTED"
                                   ? "PENDING"
+                                  : n.type === "SHIPPING_ALERT"
+                                  ? "SHIPPING"
                                   : n.type.replace("PAYMENT_", "")}
                               </span>
                               {!n.isRead && (

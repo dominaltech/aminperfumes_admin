@@ -63,6 +63,10 @@ export interface ProductVariant {
   stock: number;
   sku: string;
   lowStockThreshold: number;
+  weightGrams?: number | null;
+  lengthCm?: number | null;
+  breadthCm?: number | null;
+  heightCm?: number | null;
 }
 
 export interface Product {
@@ -139,6 +143,21 @@ export type OnlineOrderStatus =
 
 export type PaymentStatus = "PAID" | "PENDING" | "FAILED" | "REFUNDED";
 
+export interface TrackingCheckpoint {
+  date: string;
+  status: string;
+  activity: string;
+  location: string;
+}
+
+export interface ShipprimeRateOption {
+  courier: string;
+  forwardCharge: number;
+  codCharge: number;
+  totalCharge: number;
+  rtoCharge: number;
+}
+
 export interface OnlineOrder {
   id: string;
   orderNo: string;
@@ -157,6 +176,23 @@ export interface OnlineOrder {
   orderStatus: OnlineOrderStatus;
   address: Address;
   createdAt: string;
+  shippingProvider?: string | null;
+  shipprimeOrderId?: number | null;
+  awbCode?: string | null;
+  courierName?: string | null;
+  shipprimeStatus?: string | null;
+  shipprimeZone?: string | null;
+  shippingRate?: number | null;
+  estimatedDelivery?: string | null;
+  trackingUrl?: string | null;
+  labelUrl?: string | null;
+  packageWeightKg?: number | null;
+  packageLengthCm?: number | null;
+  packageBreadthCm?: number | null;
+  packageHeightCm?: number | null;
+  trackingEvents?: TrackingCheckpoint[];
+  shipprimeSyncError?: string | null;
+  shipprimeUpdatedAt?: string | null;
 }
 
 export type OfflinePaymentMode = "CASH" | "UPI" | "CARD" | "SPLIT";
@@ -253,6 +289,22 @@ export interface ShopSettings {
   lowStockDefault: number;
   helperCanDiscount: boolean;
   managerPermissions: ManagerPermissions;
+  shipprimeLiveRatesEnabled: boolean;
+  shipprimeAutoCreateOrder: boolean;
+  shipprimeAutoPack: boolean;
+  shipprimePreferredTpls: string[];
+  shipprimePickupName: string;
+  shipprimePickupPhone: string;
+  shipprimePickupAddress1: string;
+  shipprimePickupAddress2: string;
+  shipprimePickupCity: string;
+  shipprimePickupState: string;
+  shipprimePickupPincode: string;
+  shipprimeDefaultWeightGrams: number;
+  shipprimeDefaultLengthCm: number;
+  shipprimeDefaultBreadthCm: number;
+  shipprimeDefaultHeightCm: number;
+  shipprimeHsnCode: string;
 }
 
 export interface AnalyticsSummary {

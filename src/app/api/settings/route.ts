@@ -12,6 +12,165 @@ import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
 
+function serializeSettings(
+  row: Record<string, unknown>,
+  effectivePermissions?: unknown
+) {
+  return {
+    shopName: row.shopName,
+    tagline: row.tagline,
+    address: row.address,
+    phone: row.phone,
+    email: row.email,
+    gstin: row.gstin,
+    invoiceFooter: row.invoiceFooter,
+    deliveryCharge: paiseToRupees(Number(row.deliveryChargePaise ?? 0)),
+    freeDeliveryAbove: paiseToRupees(Number(row.freeDeliveryPaise ?? 0)),
+    lowStockDefault: Number(row.lowStockDefault ?? 8),
+    helperCanDiscount: Boolean(row.helperCanDiscount),
+    managerPermissions: mergeManagerPermissions(row.managerPermissions),
+    shipprimeLiveRatesEnabled:
+      typeof row.shipprimeLiveRatesEnabled === "boolean"
+        ? row.shipprimeLiveRatesEnabled
+        : true,
+    shipprimeAutoCreateOrder:
+      typeof row.shipprimeAutoCreateOrder === "boolean"
+        ? row.shipprimeAutoCreateOrder
+        : true,
+    shipprimeAutoPack:
+      typeof row.shipprimeAutoPack === "boolean"
+        ? row.shipprimeAutoPack
+        : false,
+    shipprimePreferredTpls: Array.isArray(row.shipprimePreferredTpls)
+      ? (row.shipprimePreferredTpls as string[])
+      : ["XPRESSBEES", "DTDC", "SHADOWFAX", "DELHIVERY"],
+    shipprimePickupName: String(row.shipprimePickupName ?? "AMiN PERFUMES"),
+    shipprimePickupPhone: String(row.shipprimePickupPhone ?? "7020754990"),
+    shipprimePickupAddress1: String(
+      row.shipprimePickupAddress1 ??
+        "shop no. 5, Rahat Central Park, Kidwai chawk"
+    ),
+    shipprimePickupAddress2: String(
+      row.shipprimePickupAddress2 ?? "Siddeshwar Peth"
+    ),
+    shipprimePickupCity: String(row.shipprimePickupCity ?? "Solapur"),
+    shipprimePickupState: String(row.shipprimePickupState ?? "Maharashtra"),
+    shipprimePickupPincode: String(row.shipprimePickupPincode ?? "413001"),
+    shipprimeDefaultWeightGrams: Number(
+      row.shipprimeDefaultWeightGrams ??
+        (row.shiprocketDefaultWeightKg != null
+          ? Number(row.shiprocketDefaultWeightKg) * 1000
+          : 500)
+    ),
+    shipprimeDefaultLengthCm: Number(
+      row.shipprimeDefaultLengthCm ?? row.shiprocketDefaultLengthCm ?? 15
+    ),
+    shipprimeDefaultBreadthCm: Number(
+      row.shipprimeDefaultBreadthCm ?? row.shiprocketDefaultBreadthCm ?? 10
+    ),
+    shipprimeDefaultHeightCm: Number(
+      row.shipprimeDefaultHeightCm ?? row.shiprocketDefaultHeightCm ?? 8
+    ),
+    shipprimeHsnCode: String(
+      row.shipprimeHsnCode ?? row.shiprocketHsnCode ?? "330300"
+    ),
+    ...(effectivePermissions !== undefined ? { effectivePermissions } : {}),
+  };
+}
+
+function buildShipprimeSettingsPatch(
+  body: Record<string, unknown>,
+  current: Record<string, unknown>
+) {
+  const patch: Record<string, unknown> = {};
+  if (body.shipprimeLiveRatesEnabled !== undefined) {
+    patch.shipprimeLiveRatesEnabled = Boolean(body.shipprimeLiveRatesEnabled);
+  }
+  if (body.shipprimeAutoCreateOrder !== undefined) {
+    patch.shipprimeAutoCreateOrder = Boolean(body.shipprimeAutoCreateOrder);
+  }
+  if (body.shipprimeAutoPack !== undefined) {
+    patch.shipprimeAutoPack = Boolean(body.shipprimeAutoPack);
+  }
+  if (body.shipprimePreferredTpls !== undefined) {
+    const arr = Array.isArray(body.shipprimePreferredTpls)
+      ? body.shipprimePreferredTpls
+          .map((t) => String(t).trim().toUpperCase())
+          .filter(Boolean)
+      : [];
+    patch.shipprimePreferredTpls = arr;
+  }
+  if (body.shipprimePickupName !== undefined) {
+    patch.shipprimePickupName =
+      String(body.shipprimePickupName).trim() ||
+      String(current.shipprimePickupName ?? "AMiN PERFUMES");
+  }
+  if (body.shipprimePickupPhone !== undefined) {
+    const cleanPhone = String(body.shipprimePickupPhone)
+      .replace(/\D/g, "")
+      .slice(-10);
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      throw new Error("Pickup phone must be a valid 10-digit mobile number");
+    }
+    patch.shipprimePickupPhone = cleanPhone;
+  }
+  if (body.shipprimePickupAddress1 !== undefined) {
+    patch.shipprimePickupAddress1 =
+      String(body.shipprimePickupAddress1).trim() ||
+      String(current.shipprimePickupAddress1 ?? "");
+  }
+  if (body.shipprimePickupAddress2 !== undefined) {
+    patch.shipprimePickupAddress2 = String(body.shipprimePickupAddress2).trim();
+  }
+  if (body.shipprimePickupCity !== undefined) {
+    patch.shipprimePickupCity =
+      String(body.shipprimePickupCity).trim() ||
+      String(current.shipprimePickupCity ?? "Solapur");
+  }
+  if (body.shipprimePickupState !== undefined) {
+    patch.shipprimePickupState =
+      String(body.shipprimePickupState).trim() ||
+      String(current.shipprimePickupState ?? "Maharashtra");
+  }
+  if (body.shipprimePickupPincode !== undefined) {
+    const cleanPin = String(body.shipprimePickupPincode)
+      .replace(/\D/g, "")
+      .slice(0, 6);
+    if (!/^\d{6}$/.test(cleanPin)) {
+      throw new Error("Pickup pincode must be a valid 6-digit pincode");
+    }
+    patch.shipprimePickupPincode = cleanPin;
+  }
+  if (body.shipprimeDefaultWeightGrams !== undefined) {
+    patch.shipprimeDefaultWeightGrams = Math.max(
+      50,
+      Math.round(Number(body.shipprimeDefaultWeightGrams) || 500)
+    );
+  }
+  if (body.shipprimeDefaultLengthCm !== undefined) {
+    patch.shipprimeDefaultLengthCm = Math.max(
+      1,
+      Number(body.shipprimeDefaultLengthCm) || 15
+    );
+  }
+  if (body.shipprimeDefaultBreadthCm !== undefined) {
+    patch.shipprimeDefaultBreadthCm = Math.max(
+      1,
+      Number(body.shipprimeDefaultBreadthCm) || 10
+    );
+  }
+  if (body.shipprimeDefaultHeightCm !== undefined) {
+    patch.shipprimeDefaultHeightCm = Math.max(
+      1,
+      Number(body.shipprimeDefaultHeightCm) || 8
+    );
+  }
+  if (body.shipprimeHsnCode !== undefined) {
+    patch.shipprimeHsnCode = String(body.shipprimeHsnCode).trim() || "330300";
+  }
+  return patch;
+}
+
 export async function GET(req: NextRequest) {
   const auth = await requireActiveStaff(req);
   if (!auth) {
@@ -19,21 +178,10 @@ export async function GET(req: NextRequest) {
   }
   const s = await getShopSettingsServer();
   const effectivePermissions = await getPermissionsForStaffRole(auth.role);
-  return NextResponse.json({
-    shopName: s.shopName,
-    tagline: s.tagline,
-    address: s.address,
-    phone: s.phone,
-    email: s.email,
-    gstin: s.gstin,
-    invoiceFooter: s.invoiceFooter,
-    deliveryCharge: paiseToRupees(s.deliveryChargePaise),
-    freeDeliveryAbove: paiseToRupees(s.freeDeliveryPaise),
-    lowStockDefault: s.lowStockDefault,
-    helperCanDiscount: s.helperCanDiscount,
-    managerPermissions: s.managerPermissions,
-    effectivePermissions,
-  });
+  return NextResponse.json(
+    serializeSettings(s as Record<string, unknown>, effectivePermissions),
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function PATCH(req: NextRequest) {
@@ -46,8 +194,18 @@ export async function PATCH(req: NextRequest) {
   }
 
   const body = (await req.json()) as Record<string, unknown>;
-  const current = await getShopSettingsServer();
+  const current = (await getShopSettingsServer()) as Record<string, unknown>;
   const sb = getSupabaseAdmin();
+
+  let spPatch: Record<string, unknown>;
+  try {
+    spPatch = buildShipprimeSettingsPatch(body, current);
+  } catch (err) {
+    return NextResponse.json(
+      { message: err instanceof Error ? err.message : "Invalid settings" },
+      { status: 400 }
+    );
+  }
 
   if (auth.role === "MANAGER") {
     const { data: updated, error } = await sb
@@ -61,6 +219,7 @@ export async function PATCH(req: NextRequest) {
           body.freeDeliveryAbove !== undefined
             ? rupeesToPaise(Math.max(0, Number(body.freeDeliveryAbove)))
             : current.freeDeliveryPaise,
+        ...spPatch,
         updatedAt: new Date().toISOString(),
       })
       .eq("id", "default")
@@ -74,27 +233,15 @@ export async function PATCH(req: NextRequest) {
     await logAudit(auth.sub, "UPDATE_DELIVERY_SETTINGS", "ShopSettings", "default", {
       deliveryChargePaise: updated.deliveryChargePaise,
       freeDeliveryPaise: updated.freeDeliveryPaise,
+      ...spPatch,
     });
 
-    return NextResponse.json({
-      shopName: updated.shopName,
-      tagline: updated.tagline,
-      address: updated.address,
-      phone: updated.phone,
-      email: updated.email,
-      gstin: updated.gstin,
-      invoiceFooter: updated.invoiceFooter,
-      deliveryCharge: paiseToRupees(updated.deliveryChargePaise),
-      freeDeliveryAbove: paiseToRupees(updated.freeDeliveryPaise),
-      lowStockDefault: updated.lowStockDefault,
-      helperCanDiscount: updated.helperCanDiscount,
-      managerPermissions: mergeManagerPermissions(updated.managerPermissions),
-    });
+    return NextResponse.json(serializeSettings(updated as Record<string, unknown>));
   }
 
   const nextPerms = body.managerPermissions
     ? mergeManagerPermissions({
-        ...current.managerPermissions,
+        ...(current.managerPermissions as Record<string, unknown>),
         ...(body.managerPermissions as Record<string, unknown>),
       })
     : current.managerPermissions;
@@ -126,6 +273,7 @@ export async function PATCH(req: NextRequest) {
           ? Boolean(body.helperCanDiscount)
           : current.helperCanDiscount,
       managerPermissions: nextPerms,
+      ...spPatch,
       updatedAt: new Date().toISOString(),
     })
     .eq("id", "default")
@@ -138,21 +286,8 @@ export async function PATCH(req: NextRequest) {
 
   await logAudit(auth.sub, "UPDATE_SETTINGS", "ShopSettings", "default", {
     managerPermissionsUpdated: Boolean(body.managerPermissions),
+    shipprimeUpdated: Object.keys(spPatch).length > 0,
   });
 
-  return NextResponse.json({
-    shopName: updated.shopName,
-    tagline: updated.tagline,
-    address: updated.address,
-    phone: updated.phone,
-    email: updated.email,
-    gstin: updated.gstin,
-    invoiceFooter: updated.invoiceFooter,
-    deliveryCharge: paiseToRupees(updated.deliveryChargePaise),
-    freeDeliveryAbove: paiseToRupees(updated.freeDeliveryPaise),
-    lowStockDefault: updated.lowStockDefault,
-    helperCanDiscount: updated.helperCanDiscount,
-    managerPermissions: mergeManagerPermissions(updated.managerPermissions),
-  });
+  return NextResponse.json(serializeSettings(updated as Record<string, unknown>));
 }
-

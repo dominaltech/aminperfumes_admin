@@ -6,6 +6,7 @@ import {
   Lock,
   Megaphone,
   Plus,
+  Sparkles,
   Tag,
   Trash2,
   UploadCloud,
@@ -118,13 +119,31 @@ export default function AdminMarketingPage() {
     setEditingBannerId(null);
   };
 
+  const generateCouponCode = (pctOrFlat = cValue) => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let suffix = "";
+    for (let i = 0; i < 4; i += 1) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const numPart = Math.max(1, Math.round(Number(pctOrFlat) || 10));
+    const generated = `AMIN${numPart}${suffix}`;
+    setCCode(generated);
+    if (!cDesc.trim()) {
+      setCDesc(
+        cType === "PERCENT"
+          ? `${numPart}% off on minimum purchase of ₹${cMin}`
+          : `₹${numPart} flat off on minimum purchase of ₹${cMin}`
+      );
+    }
+  };
+
   const openNewCoupon = () => {
     setEditingCouponId(null);
     setCCode("");
     setCDesc("");
     setCType("PERCENT");
     setCValue(15);
-    setCMin(999);
+    setCMin(500);
     setCExpiry("2028-12-31");
     setCouponModal(true);
   };
@@ -455,42 +474,84 @@ export default function AdminMarketingPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <input
-              required
-              value={cCode}
-              onChange={(e) => setCCode(e.target.value)}
-              placeholder="Coupon Code (e.g. FESTIVE15)"
-              className="w-full border border-[#E8E2D7] px-3 py-2 uppercase"
-            />
-            <input
-              value={cDesc}
-              onChange={(e) => setCDesc(e.target.value)}
-              placeholder="Description"
-              className="w-full border border-[#E8E2D7] px-3 py-2"
-            />
+            <div>
+              <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                Coupon Code *
+              </label>
+              <div className="mt-1 flex items-stretch overflow-hidden border border-[#E8E2D7] bg-white focus-within:border-[#0E0E10]">
+                <input
+                  required
+                  value={cCode}
+                  onChange={(e) => setCCode(e.target.value.toUpperCase())}
+                  placeholder="Enter or click Generate"
+                  className="min-w-0 flex-1 bg-transparent px-3 py-2 font-mono font-bold uppercase outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => generateCouponCode(cValue)}
+                  className="inline-flex shrink-0 items-center gap-1 bg-[#0E0E10] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#D6B166] hover:bg-[#B88933] hover:text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Generate
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                Description
+              </label>
+              <input
+                value={cDesc}
+                onChange={(e) => setCDesc(e.target.value)}
+                placeholder="e.g. 15% off on orders above ₹500"
+                className="mt-1 w-full border border-[#E8E2D7] px-3 py-2"
+              />
+            </div>
             <div className="grid grid-cols-3 gap-2">
-              <select
-                value={cType}
-                onChange={(e) => setCType(e.target.value as "PERCENT" | "FLAT")}
-                className="border border-[#E8E2D7] px-2 py-2"
-              >
-                <option value="PERCENT">PERCENT (%)</option>
-                <option value="FLAT">FLAT (₹)</option>
-              </select>
-              <input
-                type="number"
-                value={cValue}
-                onChange={(e) => setCValue(Number(e.target.value))}
-                placeholder="Value"
-                className="border border-[#E8E2D7] px-2 py-2"
-              />
-              <input
-                type="number"
-                value={cMin}
-                onChange={(e) => setCMin(Number(e.target.value))}
-                placeholder="Min ₹"
-                className="border border-[#E8E2D7] px-2 py-2"
-              />
+              <div>
+                <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                  Type
+                </label>
+                <select
+                  value={cType}
+                  onChange={(e) =>
+                    setCType(e.target.value as "PERCENT" | "FLAT")
+                  }
+                  className="mt-1 w-full border border-[#E8E2D7] px-2 py-2"
+                >
+                  <option value="PERCENT">% Discount</option>
+                  <option value="FLAT">Flat ₹ Off</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                  {cType === "PERCENT" ? "Discount (%)" : "Discount (₹)"}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={cType === "PERCENT" ? 100 : undefined}
+                  required
+                  value={cValue}
+                  onChange={(e) => setCValue(Number(e.target.value))}
+                  placeholder={cType === "PERCENT" ? "e.g. 15" : "e.g. 200"}
+                  className="mt-1 w-full border border-[#E8E2D7] px-2 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                  Min Purchase (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={cMin}
+                  onChange={(e) => setCMin(Number(e.target.value))}
+                  placeholder="e.g. 500"
+                  className="mt-1 w-full border border-[#E8E2D7] px-2 py-2"
+                />
+              </div>
             </div>
             <div>
               <label className="font-semibold uppercase tracking-wider text-neutral-600">

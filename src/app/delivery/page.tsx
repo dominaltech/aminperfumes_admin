@@ -2,19 +2,21 @@
 
 import React from "react";
 import { DeliveryChargesCard } from "@/components/DeliveryChargesCard";
+import { ShipprimeSettingsCard } from "@/components/ShipprimeSettingsCard";
 
 export default function AdminDeliveryPage() {
   return (
     <div className="space-y-5">
       <div>
         <h1 className="font-serif text-2xl font-semibold sm:text-3xl">
-          Delivery Charges
+          Delivery &amp; ShipPrime
         </h1>
         <p className="text-xs text-neutral-500">
-          Manage storefront shipping charges applicable to all online orders.
+          Manage storefront shipping rules, live ShipPrime courier rates, pickup warehouse, and default box weight &amp; dimensions.
         </p>
       </div>
       <DeliveryChargesCard />
+      <ShipprimeSettingsCard />
     </div>
   );
 }

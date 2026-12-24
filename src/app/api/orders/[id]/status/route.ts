@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
 import { checkStaffPermission, logAudit } from "@/lib/server/permissions";
+import { cancelShipprimeForOrder, getShipprimeCredentials } from "@/lib/server/shipprime";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export async function PATCH(
@@ -34,7 +35,21 @@ export async function PATCH(
     return NextResponse.json({ message: error.message }, { status: 400 });
   }
 
-  await logAudit(auth.sub, "UPDATE_ORDER_STATUS", "Order", id, { status });
-  return NextResponse.json({ ok: true });
+  let shipprimeNote: string | null = null;
+  if (status === "CANCELLED" && getShipprimeCredentials().configured) {
+    try {
+      const res = await cancelShipprimeForOrder(id);
+      shipprimeNote = res.note;
+    } catch (spErr) {
+      shipprimeNote =
+        spErr instanceof Error ? spErr.message : "ShipPrime cancel check failed";
+    }
+  }
+
+  await logAudit(auth.sub, "UPDATE_ORDER_STATUS", "Order", id, {
+    status,
+    shipprimeNote,
+  });
+  return NextResponse.json({ ok: true, shipprimeNote });
 }
 

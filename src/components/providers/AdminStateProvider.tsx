@@ -28,6 +28,7 @@ import {
   OnlineOrderStatus,
   PaymentSessionRecord,
   Product,
+  ShipprimeRateOption,
   ShopSettings,
   StaffRole,
   StaffUser,
@@ -112,6 +113,58 @@ interface AdminStateContextValue {
   }) => Promise<void>;
   updateOrderStatus: (orderId: string, status: OnlineOrderStatus) => Promise<void>;
   refundOrder: (orderId: string) => Promise<void>;
+  fetchOrderCourierRates: (
+    orderId: string,
+    params?: { weightGrams?: number }
+  ) => Promise<{
+    pickupPincode: string;
+    deliveryPincode: string;
+    parcel: {
+      weightGrams: number;
+      weightKg: number;
+      lengthCm: number;
+      breadthCm: number;
+      heightCm: number;
+    };
+    serviceable: boolean;
+    zone: string;
+    minDays: number | null;
+    maxDays: number | null;
+    basedOn: string;
+    selectedRate: ShipprimeRateOption | null;
+    rates: ShipprimeRateOption[];
+  }>;
+  runOrderShipprimeAction: (
+    orderId: string,
+    payload: {
+      action: "create" | "pack" | "track" | "cancel";
+      courier?: string;
+      weightGrams?: number;
+      autoPack?: boolean;
+    }
+  ) => Promise<Record<string, unknown>>;
+  testShipprimeConnection: () => Promise<{
+    connected: boolean;
+    baseUrl?: string;
+    wallet?: {
+      balance: number;
+      withdrawableBalance: number;
+      nonWithdrawableBalance: number;
+      walletBanned: boolean;
+      currency: string;
+    };
+    pickupPincode?: string;
+    sampleQuote?: {
+      deliveryPincode: string;
+      zone: string;
+      minDays: number | null;
+      maxDays: number | null;
+      ratesCount: number;
+      cheapestRate: ShipprimeRateOption | null;
+      rates: ShipprimeRateOption[];
+    } | null;
+    message?: string;
+  }>;
   cancelOfflineBill: (billId: string) => Promise<void>;
   toggleBannerActive: (bannerId: string) => Promise<void>;
   saveBanner: (banner: BannerAd, isNew?: boolean) => Promise<void>;
@@ -612,6 +665,10 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         stock: v.stock,
         sku: v.sku,
         lowStockThreshold: v.lowStockThreshold,
+        weightGrams: v.weightGrams ?? null,
+        lengthCm: v.lengthCm ?? null,
+        breadthCm: v.breadthCm ?? null,
+        heightCm: v.heightCm ?? null,
       })),
     };
 
@@ -702,6 +759,41 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     await refreshAll();
     showToast("Order refunded and stock restored.");
   };
+
+  const fetchOrderCourierRates: AdminStateContextValue["fetchOrderCourierRates"] =
+    async (orderId, parcel) => {
+      const qs = new URLSearchParams();
+      if (parcel?.weightGrams) qs.set("weightGrams", String(parcel.weightGrams));
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return apiFetch(`/orders/${orderId}/shipprime${suffix}`, {
+        cache: "no-store",
+      });
+    };
+
+  const runOrderShipprimeAction: AdminStateContextValue["runOrderShipprimeAction"] =
+    async (orderId, payload) => {
+      const res = await apiFetch<Record<string, unknown>>(
+        `/orders/${orderId}/shipprime`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }
+      );
+      await refreshAll();
+      const actionLabels: Record<string, string> = {
+        create: "Order pushed to ShipPrime.",
+        pack: "Order packed & AWB label generated.",
+        track: "Live ShipPrime tracking refreshed.",
+        cancel: "ShipPrime shipment cancelled.",
+      };
+      showToast(actionLabels[payload.action] || "ShipPrime updated.");
+      return res;
+    };
+
+  const testShipprimeConnection: AdminStateContextValue["testShipprimeConnection"] =
+    async () => {
+      return apiFetch("/shipping/shipprime/test", { method: "POST" });
+    };
 
   const cancelOfflineBill = async (billId: string) => {
     await apiFetch(`/bills/${billId}/cancel`, { method: "POST" });
@@ -907,6 +999,9 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         adjustStock,
         updateOrderStatus,
         refundOrder,
+        fetchOrderCourierRates,
+        runOrderShipprimeAction,
+        testShipprimeConnection,
         cancelOfflineBill,
         toggleBannerActive,
         saveBanner,
