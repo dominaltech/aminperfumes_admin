@@ -105,6 +105,33 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [query, setQuery] = useState("");
   const [invoiceOrder, setInvoiceOrder] = useState<OnlineOrder | null>(null);
+  const [labelOrder, setLabelOrder] = useState<OnlineOrder | null>(null);
+  const [printedBillIds, setPrintedBillIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem("amin_printed_bills");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const markBillPrinted = (orderId: string) => {
+    setPrintedBillIds((prev) => {
+      if (prev.includes(orderId)) return prev;
+      const next = [...prev, orderId];
+      try {
+        window.localStorage.setItem("amin_printed_bills", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+  const triggerStoreBillPrint = (ord: OnlineOrder) => {
+    markBillPrinted(ord.id);
+    window.print();
+  };
   const [shipOrderId, setShipOrderId] = useState<string | null>(null);
 
   // ShipPrime modal state
@@ -556,13 +583,25 @@ export default function AdminOrdersPage() {
                       <Truck className="h-3.5 w-3.5" />
                       {ord.awbCode ? "Track / Label" : "ShipPrime"}
                     </button>
+                    {ord.awbCode && (
+                      <button
+                        type="button"
+                        onClick={() => setLabelOrder(ord)}
+                        className="inline-flex items-center gap-1 rounded border border-[#C5A059] bg-[#FAF8F4] px-2.5 py-1.5 font-semibold text-[#8A6421]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" /> Label
+                      </button>
+                    )}
                     {showPrices && (
                       <button
                         type="button"
                         onClick={() => setInvoiceOrder(ord)}
                         className="inline-flex items-center gap-1 rounded border border-[#E8E2D7] px-2.5 py-1.5 font-semibold"
                       >
-                        <Printer className="h-3.5 w-3.5" /> Invoice
+                        <Printer className="h-3.5 w-3.5" />{" "}
+                        {printedBillIds.includes(ord.id)
+                          ? "Reprint Bill"
+                          : "Print Bill"}
                       </button>
                     )}
                     {isAdmin && ord.paymentStatus !== "REFUNDED" && (
@@ -664,13 +703,25 @@ export default function AdminOrdersPage() {
                           <Truck className="h-3.5 w-3.5" />
                           {ord.awbCode ? "Track / Label" : "Ship / AWB"}
                         </button>
+                        {ord.awbCode && (
+                          <button
+                            type="button"
+                            onClick={() => setLabelOrder(ord)}
+                            className="inline-flex items-center gap-1 rounded border border-[#C5A059] bg-[#FAF8F4] px-2.5 py-1.5 font-semibold text-[#8A6421] hover:bg-[#F4EFE6]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" /> Label
+                          </button>
+                        )}
                         {showPrices && (
                           <button
                             type="button"
                             onClick={() => setInvoiceOrder(ord)}
                             className="inline-flex items-center gap-1 rounded border border-[#E8E2D7] px-2.5 py-1.5 font-semibold hover:border-[#B88933]"
                           >
-                            <Printer className="h-3.5 w-3.5" /> Invoice
+                            <Printer className="h-3.5 w-3.5" />{" "}
+                            {printedBillIds.includes(ord.id)
+                              ? "Reprint Bill"
+                              : "Print Bill"}
                           </button>
                         )}
                         {isAdmin && ord.paymentStatus !== "REFUNDED" && (
@@ -1032,20 +1083,127 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
+      {labelOrder && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 text-xs shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E8E2D7] pb-3">
+              <div>
+                <h2 className="font-serif text-xl font-semibold">
+                  Shipping Label — {labelOrder.orderNo}
+                </h2>
+                <p className="text-[11px] text-neutral-500">
+                  {labelOrder.courierName || "Courier"} • AWB:{" "}
+                  <span className="font-mono font-semibold text-[#141414]">
+                    {labelOrder.awbCode || "—"}
+                  </span>
+                </p>
+              </div>
+              <button type="button" onClick={() => setLabelOrder(null)}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {labelOrder.labelUrl ? (
+              <div className="mt-5 space-y-3">
+                <p className="text-neutral-600">
+                  Your official ShipPrime shipping label PDF is ready. Choose an
+                  action below:
+                </p>
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <a
+                    href={labelOrder.labelUrl}
+                    download={`label-${labelOrder.awbCode || labelOrder.orderNo}.pdf`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-2.5 font-semibold text-[#141414] hover:border-[#B88933]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> Download
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const win = window.open(
+                        labelOrder.labelUrl!,
+                        "_blank",
+                        "noopener,noreferrer"
+                      );
+                      if (win) {
+                        win.focus();
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0E0E10] px-3 py-2.5 font-semibold text-[#D6B166] hover:bg-[#B88933] hover:text-white"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> Print
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-3">
+                <p className="text-neutral-600">
+                  Shipping label PDF is not attached yet for this order. Open
+                  ShipPrime fulfillment to refresh/generate the label.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ord = labelOrder;
+                    setLabelOrder(null);
+                    openShipModal(ord);
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0E0E10] px-3 py-2.5 font-semibold text-[#D6B166]"
+                >
+                  <Truck className="h-3.5 w-3.5" /> Open Track / Label
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {invoiceOrder && showPrices && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 text-xs shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:static print:inset-auto print:block print:bg-white print:p-0">
+          <style>{`
+            @media print {
+              body * {
+                visibility: hidden !important;
+              }
+              #store-bill-print,
+              #store-bill-print * {
+                visibility: visible !important;
+              }
+              #store-bill-print {
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 24px !important;
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: #ffffff !important;
+              }
+            }
+          `}</style>
+          <div
+            id="store-bill-print"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 text-xs shadow-2xl"
+          >
             <div className="no-print flex items-center justify-between border-b border-[#E8E2D7] pb-3">
               <h2 className="font-serif text-xl font-semibold">
-                Tax Invoice — {invoiceOrder.orderNo}
+                Store Bill — {invoiceOrder.orderNo}
               </h2>
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => triggerStoreBillPrint(invoiceOrder)}
                   className="inline-flex items-center gap-1 bg-[#0E0E10] px-3 py-1.5 font-semibold text-[#D6B166]"
                 >
-                  <Printer className="h-3.5 w-3.5" /> Print
+                  <Printer className="h-3.5 w-3.5" />{" "}
+                  {printedBillIds.includes(invoiceOrder.id)
+                    ? "Reprint Bill"
+                    : "Print Bill"}
                 </button>
                 <button type="button" onClick={() => setInvoiceOrder(null)}>
                   <X className="h-4 w-4" />
