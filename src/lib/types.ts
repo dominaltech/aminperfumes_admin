@@ -312,6 +312,7 @@ export interface ShopSettings {
   prepaidDiscountPercent: number;
   codExtraCharge: number;
   codAdvanceAmount: number;
+  locationApiKeys?: string[];
 }
 
 export interface AnalyticsSummary {

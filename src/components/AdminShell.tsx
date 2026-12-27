@@ -236,7 +236,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   const NavList = (
-    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+    <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-2">
       {visibleNav.map((item) => {
         const active =
           item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -245,7 +245,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             key={item.href}
             href={item.href}
             onClick={() => setSidebarOpen(false)}
-            className={`flex items-center justify-between rounded-[4px] px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+            className={`flex items-center justify-between rounded-[4px] px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] transition-colors ${
               active
                 ? "bg-[#C5A059] text-[#121212]"
                 : "text-neutral-300 hover:bg-white/5 hover:text-[#D4AF37]"
@@ -289,9 +289,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-[#FAF8F4] text-[#141414]">
+      <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-[#FAF8F4] text-[#141414] lg:h-screen lg:overflow-hidden">
         {/* Desktop Sidebar */}
-        <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-white/10 bg-[#0A0A0B] text-white lg:flex">
+        <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-[#0A0A0B] text-white lg:flex">
           <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
             <img
               src="/amin-mark.svg"
@@ -309,10 +309,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {NavList}
-          {AppDeviceControls}
 
-          <div className="space-y-2 border-t border-white/10 p-4 text-xs">
-            <div className="rounded bg-white/5 px-3 py-2">
+          <div className="mt-auto space-y-1.5 border-t border-white/10 p-3 text-xs">
+            <div className="rounded bg-white/5 px-3 py-1.5">
               <p className="truncate font-semibold text-white">
                 {staffUser.name}
               </p>
@@ -342,7 +341,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content Column */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-y-auto">
           <header className="no-print sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-2 border-b border-[#E8E2D7] bg-white px-3 sm:h-16 sm:px-6 lg:px-8">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <button

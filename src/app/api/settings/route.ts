@@ -78,6 +78,9 @@ function serializeSettings(
     prepaidDiscountPercent: Number(row.prepaidDiscountPercent ?? 0),
     codExtraCharge: paiseToRupees(Number(row.codExtraChargePaise ?? 0)),
     codAdvanceAmount: paiseToRupees(Number(row.codAdvanceAmountPaise ?? 0)),
+    locationApiKeys: Array.isArray(row.locationApiKeys)
+      ? (row.locationApiKeys as string[])
+      : [],
     ...(effectivePermissions !== undefined ? { effectivePermissions } : {}),
   };
 }
@@ -106,6 +109,11 @@ function buildShipprimeSettingsPatch(
     patch.codAdvanceAmountPaise = rupeesToPaise(
       Math.max(0, Number(body.codAdvanceAmount) || 0)
     );
+  }
+  if (body.locationApiKeys !== undefined) {
+    patch.locationApiKeys = Array.isArray(body.locationApiKeys)
+      ? body.locationApiKeys.map((k) => String(k).trim()).filter(Boolean)
+      : [];
   }
   if (body.shipprimeLiveRatesEnabled !== undefined) {
     patch.shipprimeLiveRatesEnabled = Boolean(body.shipprimeLiveRatesEnabled);
