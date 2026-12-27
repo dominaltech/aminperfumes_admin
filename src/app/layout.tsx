@@ -4,9 +4,9 @@ import { AdminStateProvider } from "@/components/providers/AdminStateProvider";
 import { AdminShell } from "@/components/AdminShell";
 
 export const metadata: Metadata = {
-  title: "AMIN Perfumes — Admin & Manager Portal",
+  title: "AMiN Perfumes — Admin & Manager Portal",
   description:
-    "AMIN Perfumes Executive Admin & Manager Portal for Catalog, Orders, Customers & Analytics.",
+    "AMiN Perfumes Executive Admin & Manager Portal for Catalog, Orders, Customers & Analytics.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "AMIN Admin",
+    title: "AMiN Admin",
   },
 };
 

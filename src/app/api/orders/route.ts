@@ -62,6 +62,18 @@ export async function GET(req: NextRequest) {
         deliveryCharge: showPrices ? paiseToRupees(o.deliveryPaise) : null,
         total: showPrices ? paiseToRupees(o.totalPaise) : null,
         paymentStatus: o.paymentStatus,
+        paymentMode: (o.paymentMode ?? "PREPAID") as
+          | "PREPAID"
+          | "COD"
+          | "PARTIAL_COD",
+        advancePaid:
+          showPrices && o.advancePaidPaise != null
+            ? paiseToRupees(Number(o.advancePaidPaise))
+            : null,
+        codBalance:
+          showPrices && o.codBalancePaise != null
+            ? paiseToRupees(Number(o.codBalancePaise))
+            : null,
         razorpayOrderId: o.razorpayOrderId ?? "",
         razorpayPaymentId: o.razorpayPaymentId ?? undefined,
         orderStatus: o.orderStatus,

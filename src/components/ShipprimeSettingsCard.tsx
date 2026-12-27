@@ -595,14 +595,8 @@ export function ShipprimeSettingsCard() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E2D7] pt-4">
         <p className="text-[11px] text-neutral-500">
-          API Token is read securely from Cloudflare Worker Secret{" "}
-          <code className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[#121212]">
-            SHIPPRIME_API_TOKEN
-          </code>
-          . Webhook endpoint:{" "}
-          <code className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[#121212]">
-            /api/shipping/shipprime/webhook
-          </code>
+          Your ShipPrime account is securely connected. Changes here apply to
+          all new online orders.
         </p>
         <button
           type="submit"

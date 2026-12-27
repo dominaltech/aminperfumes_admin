@@ -41,26 +41,26 @@ export function DeliveryChargesCard() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E2D7] pb-3">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#B88933]">
-            <Truck className="h-4 w-4" /> Storefront Fallback Shipping Rate
+            <Truck className="h-4 w-4" /> Backup Delivery Charge
           </p>
           <h2 className="mt-0.5 font-serif text-xl font-semibold">
             Standard Delivery Charge
           </h2>
           <p className="mt-1 text-xs text-neutral-500">
-            Fallback flat charge used only when live ShipPrime courier rates
-            are disabled or temporarily unavailable.
+            This fixed amount is charged only when live courier prices are
+            turned off or temporarily unavailable.
           </p>
         </div>
         <span className="rounded-full border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-1 text-[10px] font-bold uppercase text-[#141414]">
           {settings?.shipprimeLiveRatesEnabled
-            ? `ShipPrime Live • Fallback ${formatINR(deliveryCharge)}`
+            ? `Live Rates ON • Backup ${formatINR(deliveryCharge)}`
             : `${formatINR(deliveryCharge)} on All Orders`}
         </span>
       </div>
 
       <div className="max-w-xs text-xs">
         <label className="font-semibold uppercase tracking-wider text-neutral-600">
-          Standard / Fallback Delivery Charge (₹)
+          Standard Delivery Charge (₹)
         </label>
         <input
           type="number"
@@ -76,8 +76,8 @@ export function DeliveryChargesCard() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F4EFE6] pt-3">
         <p className="text-[11px] text-neutral-600">
           {settings?.shipprimeLiveRatesEnabled
-            ? `Live ShipPrime courier rates apply to every order (fallback ${formatINR(deliveryCharge)}).`
-            : `All storefront orders charge ${formatINR(deliveryCharge)} for delivery.`}
+            ? `Live courier prices apply to every order (backup charge: ${formatINR(deliveryCharge)}).`
+            : `All online orders charge ${formatINR(deliveryCharge)} for delivery.`}
         </p>
         <button
           type="submit"

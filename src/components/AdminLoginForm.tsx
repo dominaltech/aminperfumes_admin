@@ -35,11 +35,11 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
         <div className="text-center">
           <img
             src="/amin-mark.svg"
-            alt="AMIN Perfumes"
+            alt="AMiN Perfumes"
             className="mx-auto mb-3 h-12 w-12 rounded"
           />
           <span className="font-serif text-3xl font-semibold tracking-[0.28em]">
-            AMIN
+            AMiN
           </span>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.3em] text-[#D6B166]">
             {loginMode === "ADMIN"

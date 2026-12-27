@@ -1266,6 +1266,35 @@ export default function AdminOrdersPage() {
                   {formatINR(invoiceOrder.total)}
                 </span>
               </div>
+              <div className="flex justify-between border-t border-[#E8E2D7] pt-2 text-[11px] text-neutral-600">
+                <span>Payment Mode</span>
+                <span className="font-semibold text-[#141414]">
+                  {invoiceOrder.paymentMode === "PARTIAL_COD"
+                    ? "PARTIAL COD"
+                    : invoiceOrder.paymentMode || "PREPAID"}
+                </span>
+              </div>
+              {invoiceOrder.paymentMode &&
+                invoiceOrder.paymentMode !== "PREPAID" && (
+                  <div className="space-y-1 text-[11px]">
+                    {(invoiceOrder.advancePaid ?? 0) > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Advance Paid Online</span>
+                        <span className="font-semibold">
+                          {formatINR(invoiceOrder.advancePaid ?? 0)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-amber-700">
+                      <span>Balance Due on Delivery (COD)</span>
+                      <span className="font-bold">
+                        {formatINR(
+                          invoiceOrder.codBalance ?? invoiceOrder.total ?? 0
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                )}
             </div>
           </div>
         </div>

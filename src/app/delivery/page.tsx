@@ -3,6 +3,7 @@
 import React from "react";
 import { DeliveryChargesCard } from "@/components/DeliveryChargesCard";
 import { ShipprimeSettingsCard } from "@/components/ShipprimeSettingsCard";
+import { CodSettingsCard } from "@/components/CodSettingsCard";
 
 export default function AdminDeliveryPage() {
   return (
@@ -16,6 +17,7 @@ export default function AdminDeliveryPage() {
         </p>
       </div>
       <DeliveryChargesCard />
+      <CodSettingsCard />
       <ShipprimeSettingsCard />
     </div>
   );

@@ -171,6 +171,9 @@ export interface OnlineOrder {
   deliveryCharge: number | null;
   total: number | null;
   paymentStatus: PaymentStatus;
+  paymentMode?: "PREPAID" | "COD" | "PARTIAL_COD";
+  advancePaid?: number | null;
+  codBalance?: number | null;
   razorpayOrderId: string;
   razorpayPaymentId?: string;
   orderStatus: OnlineOrderStatus;
@@ -305,6 +308,10 @@ export interface ShopSettings {
   shipprimeDefaultBreadthCm: number;
   shipprimeDefaultHeightCm: number;
   shipprimeHsnCode: string;
+  codEnabled: boolean;
+  prepaidDiscountPercent: number;
+  codExtraCharge: number;
+  codAdvanceAmount: number;
 }
 
 export interface AnalyticsSummary {

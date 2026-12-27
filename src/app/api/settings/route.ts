@@ -74,6 +74,10 @@ function serializeSettings(
     shipprimeHsnCode: String(
       row.shipprimeHsnCode ?? row.shiprocketHsnCode ?? "330300"
     ),
+    codEnabled: typeof row.codEnabled === "boolean" ? row.codEnabled : true,
+    prepaidDiscountPercent: Number(row.prepaidDiscountPercent ?? 0),
+    codExtraCharge: paiseToRupees(Number(row.codExtraChargePaise ?? 0)),
+    codAdvanceAmount: paiseToRupees(Number(row.codAdvanceAmountPaise ?? 0)),
     ...(effectivePermissions !== undefined ? { effectivePermissions } : {}),
   };
 }
@@ -83,6 +87,26 @@ function buildShipprimeSettingsPatch(
   current: Record<string, unknown>
 ) {
   const patch: Record<string, unknown> = {};
+  if (body.codEnabled !== undefined) {
+    patch.codEnabled = Boolean(body.codEnabled);
+  }
+  if (body.prepaidDiscountPercent !== undefined) {
+    const pct = Number(body.prepaidDiscountPercent);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 50) {
+      throw new Error("Prepaid discount must be between 0% and 50%");
+    }
+    patch.prepaidDiscountPercent = pct;
+  }
+  if (body.codExtraCharge !== undefined) {
+    patch.codExtraChargePaise = rupeesToPaise(
+      Math.max(0, Number(body.codExtraCharge) || 0)
+    );
+  }
+  if (body.codAdvanceAmount !== undefined) {
+    patch.codAdvanceAmountPaise = rupeesToPaise(
+      Math.max(0, Number(body.codAdvanceAmount) || 0)
+    );
+  }
   if (body.shipprimeLiveRatesEnabled !== undefined) {
     patch.shipprimeLiveRatesEnabled = Boolean(body.shipprimeLiveRatesEnabled);
   }

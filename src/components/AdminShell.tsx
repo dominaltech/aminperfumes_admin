@@ -295,12 +295,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
             <img
               src="/amin-mark.svg"
-              alt="AMIN Perfumes"
+              alt="AMiN Perfumes"
               className="h-9 w-9 shrink-0 rounded"
             />
             <div className="min-w-0">
               <p className="font-serif text-lg font-semibold tracking-[0.22em] text-white">
-                AMIN
+                AMiN
               </p>
               <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
                 {isAdmin ? "Admin Portal" : "Manager Portal"}
@@ -355,12 +355,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </button>
               <img
                 src="/amin-mark.svg"
-                alt="AMIN"
+                alt="AMiN"
                 className="h-7 w-7 shrink-0 rounded lg:hidden"
               />
               <div className="min-w-0">
                 <p className="truncate font-serif text-sm font-semibold tracking-[0.14em] text-[#141414] sm:text-base">
-                  AMIN PERFUMES
+                  AMiN PERFUMES
                 </p>
                 <p className="truncate text-[10px] font-medium uppercase tracking-wider text-[#B88933]">
                   {isAdmin ? "Admin Executive Suite" : "Manager Operations"}
@@ -614,10 +614,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2.5">
                 <img
                   src="/amin-mark.svg"
-                  alt="AMIN"
+                  alt="AMiN"
                   className="h-7 w-7 rounded"
                 />
-                <span className="font-serif text-lg tracking-[0.2em]">AMIN</span>
+                <span className="font-serif text-lg tracking-[0.2em]">AMiN</span>
               </div>
               <button
                 type="button"
