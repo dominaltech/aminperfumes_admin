@@ -35,11 +35,9 @@ export function ShippingLabelModal({
       )}`
     : "";
 
-  const handlePrintBrandedLabel = () => {
-    const win = window.open("", "_blank", "width=460,height=720");
-    if (!win) return;
+  const buildBrandedLabelHtml = () => {
     const addr = order.address ?? {};
-    const html = `<!doctype html>
+    return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
@@ -50,7 +48,7 @@ export function ShippingLabelModal({
   .label { width: 100%; max-width: 390px; margin: 0 auto; border: 2px solid #000; padding: 12px; font-size: 11px; line-height: 1.35; }
   .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
   .divider { border-top: 1.5px solid #000; margin: 10px 0; }
-  .logo { max-width: 110px; height: auto; object-fit: contain; }
+  .logo { max-width: 110px; max-height: 60px; height: auto; object-fit: contain; }
   .title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
   .bold { font-weight: 700; }
   .footer { text-align: center; font-size: 9.5px; line-height: 1.4; }
@@ -71,7 +69,7 @@ export function ShippingLabelModal({
         <div class="bold" style="margin-top:4px;">Mobile: ${order.customerPhone || ""}</div>
       </div>
       <div>
-        <img src="${window.location.origin}/amin-logo-full.svg" alt="AMiN PERFUMES" class="logo" />
+        <img src="${window.location.origin}/Amin_Perfumes_logo.png" alt="AMiN PERFUMES" class="logo" />
       </div>
     </div>
 
@@ -125,13 +123,48 @@ export function ShippingLabelModal({
     </div>
   </div>
   <script>
-    window.onload = function() { setTimeout(function() { window.print(); }, 400); };
+    (function() {
+      var imgs = Array.prototype.slice.call(document.images);
+      var loaded = 0;
+      var done = function() { setTimeout(function() { window.print(); }, 250); };
+      if (imgs.length === 0) return done();
+      imgs.forEach(function(img) {
+        if (img.complete) {
+          loaded++;
+          if (loaded === imgs.length) done();
+        } else {
+          img.onload = img.onerror = function() {
+            loaded++;
+            if (loaded === imgs.length) done();
+          };
+        }
+      });
+    })();
   </script>
 </body>
 </html>`;
+  };
+
+  const handlePrintBrandedLabel = () => {
+    const win = window.open("", "_blank", "width=460,height=720");
+    if (!win) return;
     win.document.open();
-    win.document.write(html);
+    win.document.write(buildBrandedLabelHtml());
     win.document.close();
+  };
+
+  const handleDownloadBrandedLabel = () => {
+    const blob = new Blob([buildBrandedLabelHtml()], {
+      type: "text/html;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `label-${awb || order.orderNo}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -168,28 +201,13 @@ export function ShippingLabelModal({
               >
                 <Printer className="h-3.5 w-3.5" /> Print Label
               </button>
-              {order.labelUrl ? (
-                <a
-                  href={order.labelUrl}
-                  download={`label-${order.awbCode || order.orderNo}.pdf`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-2.5 font-semibold text-[#141414] hover:border-[#B88933]"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" /> Official PDF
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenShipModal(order);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-2.5 font-semibold text-[#141414]"
-                >
-                  <Truck className="h-3.5 w-3.5" /> Sync PDF
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleDownloadBrandedLabel}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C5A059] bg-[#FAF8F4] px-3 py-2.5 font-semibold text-[#8A6421] hover:bg-[#F4EFE6]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Download Label
+              </button>
             </div>
           </div>
         ) : (

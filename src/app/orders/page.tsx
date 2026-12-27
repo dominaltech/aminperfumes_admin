@@ -107,6 +107,19 @@ export default function AdminOrdersPage() {
   const [query, setQuery] = useState("");
   const [invoiceOrder, setInvoiceOrder] = useState<OnlineOrder | null>(null);
   const [labelOrder, setLabelOrder] = useState<OnlineOrder | null>(null);
+  const [cancelConfirmOrder, setCancelConfirmOrder] =
+    useState<OnlineOrder | null>(null);
+  const handleStatusSelect = (ord: OnlineOrder, nextStatus: OnlineOrderStatus) => {
+    if (nextStatus === ord.orderStatus) return;
+    if (nextStatus === "CANCELLED") {
+      setCancelConfirmOrder(ord);
+      return;
+    }
+    void updateOrderStatus(ord.id, nextStatus);
+    if (nextStatus === "PACKED") {
+      setLabelOrder({ ...ord, orderStatus: "PACKED" });
+    }
+  };
   const [printedBillIds, setPrintedBillIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -681,15 +694,19 @@ export default function AdminOrdersPage() {
                         <select
                           value={ord.orderStatus}
                           onChange={(e) =>
-                            void updateOrderStatus(
-                              ord.id,
+                            handleStatusSelect(
+                              ord,
                               e.target.value as OnlineOrderStatus
                             )
                           }
-                          className="rounded border border-[#E8E2D7] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold"
+                          className="cursor-pointer rounded-lg border border-[#C5A059]/70 bg-[#FAF8F4] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#141414] outline-none transition hover:border-[#B88933] hover:bg-[#F4EFE6] focus:border-[#B88933] focus:ring-2 focus:ring-[#C5A059]/20"
                         >
                           {STATUSES.map((s) => (
-                            <option key={s} value={s}>
+                            <option
+                              key={s}
+                              value={s}
+                              className="bg-white font-semibold text-[#141414]"
+                            >
                               {s}
                             </option>
                           ))}
@@ -1080,6 +1097,46 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {cancelConfirmOrder && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[#E8E2D7] bg-white p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <h2 className="mt-3 font-serif text-xl font-semibold text-[#141414]">
+              Cancel Order?
+            </h2>
+            <p className="mt-1.5 text-xs text-neutral-600">
+              Are you sure you want to cancel order{" "}
+              <span className="font-semibold text-[#141414]">
+                {cancelConfirmOrder.orderNo}
+              </span>
+              ? This will also cancel the order in ShipPrime.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setCancelConfirmOrder(null)}
+                className="rounded-lg border border-[#E8E2D7] bg-[#FAF8F4] py-2.5 text-xs font-semibold text-[#141414] hover:border-[#B88933]"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ord = cancelConfirmOrder;
+                  setCancelConfirmOrder(null);
+                  void updateOrderStatus(ord.id, "CANCELLED");
+                }}
+                className="rounded-lg bg-red-600 py-2.5 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                Yes, Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}

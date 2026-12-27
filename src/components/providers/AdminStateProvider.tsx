@@ -746,12 +746,22 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     orderId: string,
     status: OnlineOrderStatus
   ) => {
-    await apiFetch(`/orders/${orderId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    });
-    await refreshAll();
+    const prevOrders = orders;
+    setOrders((curr) =>
+      curr.map((o) => (o.id === orderId ? { ...o, orderStatus: status } : o))
+    );
     showToast(`Order status updated to ${status}.`);
+    try {
+      await apiFetch(`/orders/${orderId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+    } catch (err) {
+      setOrders(prevOrders);
+      showToast(
+        err instanceof Error ? err.message : "Failed to update order status."
+      );
+    }
   };
 
   const refundOrder = async (orderId: string) => {
