@@ -26,7 +26,13 @@ function serializeSettings(
     tagline: row.tagline,
     address: row.address,
     phone: row.phone,
-    email: row.email,
+    email:
+      !row.email ||
+      ["concierge@aminperfumes.in", "support@aminperfumes.in"].includes(
+        String(row.email).trim().toLowerCase()
+      )
+        ? "aminperfumesin@gmail.com"
+        : row.email,
     gstin: row.gstin,
     invoiceFooter: row.invoiceFooter,
     deliveryCharge: paiseToRupees(Number(row.deliveryChargePaise ?? 0)),

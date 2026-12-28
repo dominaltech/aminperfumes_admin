@@ -67,7 +67,7 @@ export async function getShopSettingsServer() {
       address:
         "42 Heritage Colaba Causeway, Near Taj Mahal Palace, Mumbai 400001",
       phone: "+91 98201 55410",
-      email: "concierge@aminperfumes.in",
+      email: "aminperfumesin@gmail.com",
       gstin: "27AABCA8942K1Z5",
       invoiceFooter:
         "Thank you for choosing AMIN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",

@@ -119,7 +119,7 @@ export function ShippingLabelModal({
     <div class="footer">
       <div class="bold">For Support Contact:</div>
       <div>Phone: ${settings?.phone || "+917020754990"}</div>
-      <div>Email: ${settings?.email || "support@aminperfumes.in"}</div>
+      <div>Email: ${!settings?.email || ["concierge@aminperfumes.in", "support@aminperfumes.in"].includes(settings.email.trim().toLowerCase()) ? "aminperfumesin@gmail.com" : settings.email}</div>
     </div>
   </div>
   <script>
