@@ -10,6 +10,7 @@ import {
 } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 import {
+  cleanupUnusedAminMedia,
   isMissingColumnError,
   normalizeCategoryConfig,
   normalizeCdnUrl,
@@ -375,6 +376,26 @@ export async function PATCH(req: NextRequest) {
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
   }
+
+  // Automatically remove replaced promo videos & category images from Supabase Storage
+  const prevCats = Array.isArray(current.categoryConfig)
+    ? (current.categoryConfig as Array<{ imageUrl?: string }>)
+    : [];
+  const nextCats = Array.isArray(updated.categoryConfig)
+    ? (updated.categoryConfig as Array<{ imageUrl?: string }>)
+    : prevCats;
+
+  await cleanupUnusedAminMedia(
+    sb,
+    [
+      typeof current.promoVideoUrl === "string" ? current.promoVideoUrl : "",
+      ...prevCats.map((c) => c?.imageUrl ?? ""),
+    ],
+    [
+      typeof updated.promoVideoUrl === "string" ? updated.promoVideoUrl : "",
+      ...nextCats.map((c) => c?.imageUrl ?? ""),
+    ]
+  );
 
   await logAudit(auth.sub, "UPDATE_SETTINGS", "ShopSettings", "default", {
     managerPermissionsUpdated: Boolean(body.managerPermissions),

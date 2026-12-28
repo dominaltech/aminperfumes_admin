@@ -1,3 +1,4 @@
+import { SupabaseClient } from "@supabase/supabase-js";
 import { CategoryConfigItem } from "@/lib/types";
 
 export const CDN_BASE_URL = (
@@ -16,6 +17,55 @@ export function normalizeCdnUrl(url: string | null | undefined): string {
     return `${CDN_BASE_URL}/amin-media/${raw.slice(idx + supaPrefix.length)}`;
   }
   return raw;
+}
+
+/**
+ * Extracts Supabase Storage object paths belonging to admin uploads (`uploads/` or `videos/`).
+ * Never touches seeded/static folder paths such as `banners/`.
+ */
+export function extractUploadedAminMediaPath(
+  url: string | null | undefined
+): string | null {
+  const normalized = normalizeCdnUrl(url);
+  if (!normalized) return null;
+  const marker = "/amin-media/";
+  const idx = normalized.indexOf(marker);
+  if (idx === -1) return null;
+  const rawPath = normalized.slice(idx + marker.length).split("?")[0].trim();
+  if (!rawPath.startsWith("uploads/") && !rawPath.startsWith("videos/")) {
+    return null;
+  }
+  return rawPath;
+}
+
+/**
+ * Removes any previously stored `uploads/` or `videos/` objects that are no longer
+ * referenced in `keepUrls`. Safe best-effort cleanup (never breaks primary DB write).
+ */
+export async function cleanupUnusedAminMedia(
+  sb: SupabaseClient,
+  candidateUrls: Array<string | null | undefined>,
+  keepUrls: Array<string | null | undefined>
+): Promise<void> {
+  try {
+    const keepPaths = new Set(
+      keepUrls
+        .map((u) => extractUploadedAminMediaPath(u))
+        .filter((p): p is string => Boolean(p))
+    );
+    const toRemove = Array.from(
+      new Set(
+        candidateUrls
+          .map((u) => extractUploadedAminMediaPath(u))
+          .filter((p): p is string => Boolean(p) && !keepPaths.has(p as string))
+      )
+    );
+    if (toRemove.length > 0) {
+      await sb.storage.from("amin-media").remove(toRemove);
+    }
+  } catch {
+    // Non-blocking best-effort storage cleanup
+  }
 }
 
 export const DEFAULT_CATEGORY_CONFIG: CategoryConfigItem[] = [

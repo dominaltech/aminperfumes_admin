@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
 import { checkStaffPermission } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
-import { normalizeCdnUrl } from "@/lib/server/cdn";
+import { cleanupUnusedAminMedia, normalizeCdnUrl } from "@/lib/server/cdn";
 
 export async function PATCH(
   req: NextRequest,
@@ -36,6 +36,12 @@ export async function PATCH(
   if (body.isActive !== undefined) patch.isActive = Boolean(body.isActive);
 
   const sb = getSupabaseAdmin();
+  const { data: prevBanner } = await sb
+    .from("Banner")
+    .select("image")
+    .eq("id", id)
+    .maybeSingle();
+
   const { data, error } = await sb
     .from("Banner")
     .update(patch)
@@ -45,6 +51,10 @@ export async function PATCH(
 
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
+  }
+
+  if (prevBanner?.image) {
+    await cleanupUnusedAminMedia(sb, [String(prevBanner.image)], [String(data.image ?? "")]);
   }
   return NextResponse.json(data);
 }
@@ -67,9 +77,19 @@ export async function DELETE(
 
   const { id } = await context.params;
   const sb = getSupabaseAdmin();
+  const { data: prevBanner } = await sb
+    .from("Banner")
+    .select("image")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await sb.from("Banner").delete().eq("id", id);
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
+  }
+
+  if (prevBanner?.image) {
+    await cleanupUnusedAminMedia(sb, [String(prevBanner.image)], []);
   }
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
+import { cleanupUnusedAminMedia } from "@/lib/server/cdn";
 import { checkStaffPermission } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
@@ -54,8 +55,15 @@ export async function POST(req: NextRequest) {
   const cdnBase = (
     process.env.NEXT_PUBLIC_CDN_BASE_URL || "https://cdn.aminperfumes.in"
   ).replace(/\/$/, "");
+  const uploadedUrl = `${cdnBase}/amin-media/${objectPath}`;
+
+  const replaceDraftUrl = formData.get("replaceDraftUrl");
+  if (typeof replaceDraftUrl === "string" && replaceDraftUrl.trim()) {
+    await cleanupUnusedAminMedia(sb, [replaceDraftUrl], [uploadedUrl]);
+  }
+
   return NextResponse.json({
-    url: `${cdnBase}/amin-media/${objectPath}`,
+    url: uploadedUrl,
     path: objectPath,
   });
 }

@@ -6,7 +6,11 @@ import {
   rupeesToPaise,
 } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
-import { isMissingColumnError, normalizeCdnUrl } from "@/lib/server/cdn";
+import {
+  cleanupUnusedAminMedia,
+  isMissingColumnError,
+  normalizeCdnUrl,
+} from "@/lib/server/cdn";
 
 export async function PATCH(
   req: NextRequest,
@@ -227,6 +231,13 @@ export async function PATCH(
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
   }
+
+  await cleanupUnusedAminMedia(
+    sb,
+    Array.isArray(existing.images) ? (existing.images as string[]) : [],
+    Array.isArray(updated.images) ? (updated.images as string[]) : []
+  );
+
   await logAudit(auth.sub, "UPDATE_PRODUCT", "Product", id, {
     name: updated.name,
   });
@@ -257,7 +268,17 @@ export async function DELETE(
 
   const { id } = await context.params;
   const sb = getSupabaseAdmin();
+  const { data: existingProd } = await sb
+    .from("Product")
+    .select("images")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await sb.from("Product").delete().eq("id", id);
+
+  if (!error && Array.isArray(existingProd?.images)) {
+    await cleanupUnusedAminMedia(sb, existingProd.images as string[], []);
+  }
 
   if (error) {
     const { data: prod } = await sb

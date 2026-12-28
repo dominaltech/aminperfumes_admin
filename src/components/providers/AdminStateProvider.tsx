@@ -194,6 +194,7 @@ interface AdminStateContextValue {
       maxHeight?: number;
       videoBitsPerSecond?: number;
       crop?: { x: number; y: number; w: number; h: number };
+      replaceDraftUrl?: string;
       onProgress?: (pct: number) => void;
     }
   ) => Promise<{ url: string; stats: VideoCompressionResult }>;
@@ -983,6 +984,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       maxHeight?: number;
       videoBitsPerSecond?: number;
       crop?: { x: number; y: number; w: number; h: number };
+      replaceDraftUrl?: string;
       onProgress?: (pct: number) => void;
     }
   ) => {
@@ -991,6 +993,9 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     const fd = new FormData();
     fd.append("file", stats.file);
     fd.append("folder", "videos");
+    if (opts?.replaceDraftUrl) {
+      fd.append("replaceDraftUrl", opts.replaceDraftUrl);
+    }
     const res = await apiFetch<{ url: string }>("/storage/upload", {
       method: "POST",
       body: fd,

@@ -25,10 +25,10 @@ export async function compressVideoInBrowser(
   } = {}
 ): Promise<VideoCompressionResult> {
   const originalBytes = inputFile.size;
-  const maxWidth = opts.maxWidth ?? 720;
-  const maxHeight = opts.maxHeight ?? 720;
-  const videoBitsPerSecond = opts.videoBitsPerSecond ?? 420_000;
-  const maxDurationSec = opts.maxDurationSec ?? 45;
+  const maxWidth = opts.maxWidth ?? 1920;
+  const maxHeight = opts.maxHeight ?? 1920;
+  const videoBitsPerSecond = opts.videoBitsPerSecond ?? 2_200_000;
+  const maxDurationSec = opts.maxDurationSec ?? 60;
 
   if (
     typeof window === "undefined" ||
@@ -117,8 +117,10 @@ export async function compressVideoInBrowser(
         wasCompressed: false,
       };
     }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
-    const canvasStream = canvas.captureStream(24);
+    const canvasStream = canvas.captureStream(30);
     const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
 
     // Preserve original video audio silently without playing out of Admin speakers
@@ -161,7 +163,7 @@ export async function compressVideoInBrowser(
       mimeType: chosenMime,
       videoBitsPerSecond,
       ...(tracks.some((t) => t.kind === "audio")
-        ? { audioBitsPerSecond: 96_000 }
+        ? { audioBitsPerSecond: 128_000 }
         : {}),
     });
     const chunks: BlobPart[] = [];

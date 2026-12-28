@@ -57,9 +57,7 @@ export function VideoCropperModal({
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState({ w: 0, h: 0 });
   const [aspectId, setAspectId] = useState<AspectPreset["id"]>("original");
-  const [qualityPreset, setQualityPreset] = useState<"compact" | "hd">(
-    "compact"
-  );
+  const [qualityPreset, setQualityPreset] = useState<"compact" | "hd">("hd");
   const [isPlaying, setIsPlaying] = useState(true);
   const [previewMuted, setPreviewMuted] = useState(false);
   const [crop, setCrop] = useState<VideoCropRegion>({
@@ -234,9 +232,9 @@ export function VideoCropperModal({
       file,
       crop,
       formatLabel: activePreset.label,
-      videoBitsPerSecond: qualityPreset === "hd" ? 780_000 : 420_000,
-      maxWidth: qualityPreset === "hd" ? 1080 : 720,
-      maxHeight: qualityPreset === "hd" ? 1080 : 720,
+      videoBitsPerSecond: qualityPreset === "hd" ? 2_200_000 : 1_450_000,
+      maxWidth: qualityPreset === "hd" ? 1920 : 1280,
+      maxHeight: qualityPreset === "hd" ? 1920 : 1280,
     });
   };
 
@@ -405,8 +403,8 @@ export function VideoCropperModal({
                 }
                 className="rounded border border-[#E8E2D7] bg-white px-2 py-1 text-[11px] font-semibold"
               >
-                <option value="compact">Standard Quality (720p)</option>
-                <option value="hd">High Quality (1080p)</option>
+                <option value="hd">Full HD (1080p • Recommended)</option>
+                <option value="compact">Balanced HD (720p/1080p)</option>
               </select>
             </div>
           </div>

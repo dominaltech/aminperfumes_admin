@@ -328,11 +328,16 @@ export default function AdminMarketingPage() {
     setVideoProgress(5);
     setVideoStatsMsg("Uploading 5%...");
     try {
+      const unsavedDraftUrl =
+        promoVideoUrl && promoVideoUrl !== (settings?.promoVideoUrl ?? "")
+          ? promoVideoUrl
+          : undefined;
       const { url, stats } = await uploadVideo(payload.file, {
         crop: payload.crop,
         maxWidth: payload.maxWidth,
         maxHeight: payload.maxHeight,
         videoBitsPerSecond: payload.videoBitsPerSecond,
+        replaceDraftUrl: unsavedDraftUrl,
         onProgress: (pct) => {
           setVideoProgress(pct);
           setVideoStatsMsg(`Uploading ${pct}%...`);
