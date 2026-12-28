@@ -15,6 +15,10 @@ import {
 } from "@/lib/api";
 import { compressImageToWebP } from "@/lib/image-compress";
 import {
+  compressVideoInBrowser,
+  VideoCompressionResult,
+} from "@/lib/video-compress";
+import {
   AdminNotificationRecord,
   AnalyticsSummary,
   AuthStaffUser,
@@ -183,6 +187,10 @@ interface AdminStateContextValue {
   resetStaffPassword: (staffId: string, password: string) => Promise<void>;
   updateSettings: (next: Partial<ShopSettings>) => Promise<void>;
   uploadImage: (file: File) => Promise<string>;
+  uploadVideo: (
+    file: File,
+    onProgress?: (pct: number) => void
+  ) => Promise<{ url: string; stats: VideoCompressionResult }>;
   fetchReportExport: (type: string) => Promise<Record<string, unknown>[]>;
 
   toastMessage: string | null;
@@ -962,6 +970,21 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     return res.url;
   };
 
+  const uploadVideo = async (
+    file: File,
+    onProgress?: (pct: number) => void
+  ) => {
+    const stats = await compressVideoInBrowser(file, { onProgress });
+    const fd = new FormData();
+    fd.append("file", stats.file);
+    fd.append("folder", "videos");
+    const res = await apiFetch<{ url: string }>("/storage/upload", {
+      method: "POST",
+      body: fd,
+    });
+    return { url: res.url, stats };
+  };
+
   const fetchReportExport = async (type: string) =>
     apiFetch<Record<string, unknown>[]>(
       `/analytics/reports/export?type=${encodeURIComponent(type)}`
@@ -1024,6 +1047,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
         resetStaffPassword,
         updateSettings,
         uploadImage,
+        uploadVideo,
         fetchReportExport,
         toastMessage,
         showToast,

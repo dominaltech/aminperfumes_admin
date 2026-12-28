@@ -6,6 +6,7 @@ import {
   rupeesToPaise,
 } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { isMissingColumnError, normalizeCdnUrl } from "@/lib/server/cdn";
 
 export async function PATCH(
   req: NextRequest,
@@ -57,6 +58,7 @@ export async function PATCH(
     isActive?: boolean;
     isFeatured?: boolean;
     isNewArrival?: boolean;
+    isSingleVariant?: boolean;
     variants: Array<{
       id?: string;
       mlSize: string;
@@ -175,33 +177,52 @@ export async function PATCH(
     }
   }
 
-  const { data: updated, error } = await sb
+  const baseUpdate = {
+    slug: body.slug.trim(),
+    name: body.name.trim(),
+    brand: body.brand.trim(),
+    category: body.category.trim(),
+    tags: body.tags ?? [],
+    scentFamily: body.scentFamily.trim(),
+    concentration: body.concentration.trim(),
+    badge: body.badge ?? null,
+    description: body.description,
+    story: body.story ?? "",
+    images: (body.images ?? []).map((img) => normalizeCdnUrl(img)).filter(Boolean),
+    topNotes: body.topNotes ?? [],
+    heartNotes: body.heartNotes ?? [],
+    baseNotes: body.baseNotes ?? [],
+    longevity: body.longevity ?? "",
+    sillage: body.sillage ?? "",
+    isActive: body.isActive ?? existing.isActive,
+    isFeatured: body.isFeatured ?? existing.isFeatured,
+    isNewArrival: body.isNewArrival ?? existing.isNewArrival,
+    updatedAt: new Date().toISOString(),
+  };
+
+  let { data: updated, error } = await sb
     .from("Product")
     .update({
-      slug: body.slug.trim(),
-      name: body.name.trim(),
-      brand: body.brand.trim(),
-      category: body.category.trim(),
-      tags: body.tags ?? [],
-      scentFamily: body.scentFamily.trim(),
-      concentration: body.concentration.trim(),
-      badge: body.badge ?? null,
-      description: body.description,
-      story: body.story ?? "",
-      images: body.images,
-      topNotes: body.topNotes ?? [],
-      heartNotes: body.heartNotes ?? [],
-      baseNotes: body.baseNotes ?? [],
-      longevity: body.longevity ?? "",
-      sillage: body.sillage ?? "",
-      isActive: body.isActive ?? existing.isActive,
-      isFeatured: body.isFeatured ?? existing.isFeatured,
-      isNewArrival: body.isNewArrival ?? existing.isNewArrival,
-      updatedAt: new Date().toISOString(),
+      ...baseUpdate,
+      isSingleVariant:
+        body.isSingleVariant !== undefined
+          ? Boolean(body.isSingleVariant)
+          : Boolean(existing.isSingleVariant),
     })
     .eq("id", id)
     .select("*, variants:Variant(*)")
     .single();
+
+  if (error && isMissingColumnError(error)) {
+    const retry = await sb
+      .from("Product")
+      .update(baseUpdate)
+      .eq("id", id)
+      .select("*, variants:Variant(*)")
+      .single();
+    updated = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
@@ -209,7 +230,13 @@ export async function PATCH(
   await logAudit(auth.sub, "UPDATE_PRODUCT", "Product", id, {
     name: updated.name,
   });
-  return NextResponse.json(updated);
+  return NextResponse.json({
+    ...updated,
+    images: Array.isArray(updated.images)
+      ? (updated.images as string[]).map((img) => normalizeCdnUrl(img)).filter(Boolean)
+      : [],
+    isSingleVariant: Boolean(updated.isSingleVariant),
+  });
 }
 
 export async function DELETE(

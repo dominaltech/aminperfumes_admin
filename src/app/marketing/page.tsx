@@ -1,20 +1,39 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Edit3,
+  Film,
+  Grid,
+  Image as ImageIcon,
   Lock,
   Megaphone,
   Plus,
+  Save,
   Sparkles,
   Tag,
   Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
+import { ImageCropperModal } from "@/components/ImageCropperModal";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
-import { BannerAd, Coupon } from "@/lib/types";
+import { BannerAd, CategoryConfigItem, Coupon } from "@/lib/types";
+
+const DEFAULT_CATEGORIES: CategoryConfigItem[] = [
+  { slug: "Oud", label: "Oud Series", subtitle: "Aged Assam & Cambodi Agarwood", imageUrl: "", sortOrder: 1, isVisible: true },
+  { slug: "Attar", label: "Pure Attar", subtitle: "Concentrated Perfume Oils", imageUrl: "", sortOrder: 2, isVisible: true },
+  { slug: "Men", label: "Men", subtitle: "Woody, Marine & Spicy EDPs", imageUrl: "", sortOrder: 3, isVisible: true },
+  { slug: "Women", label: "Women", subtitle: "Saffron, Rose & Floral Extraits", imageUrl: "", sortOrder: 4, isVisible: true },
+  { slug: "Unisex", label: "Unisex", subtitle: "Signature Musk & Oud Blends", imageUrl: "", sortOrder: 5, isVisible: true },
+  { slug: "Bakhoor", label: "Bakhoor", subtitle: "Home Incense & Brass Burners", imageUrl: "", sortOrder: 6, isVisible: true },
+  { slug: "Gift Sets", label: "Gift Sets", subtitle: "Velvet Coffrets & Discovery Boxes", imageUrl: "", sortOrder: 7, isVisible: true },
+  { slug: "Items", label: "Items", subtitle: "Standalone Luxury Essentials", imageUrl: "", sortOrder: 8, isVisible: true },
+  { slug: "Accessories", label: "Accessories", subtitle: "Atomizers & Crystal Flacons", imageUrl: "", sortOrder: 9, isVisible: true },
+];
 
 export default function AdminMarketingPage() {
   const {
@@ -22,17 +41,53 @@ export default function AdminMarketingPage() {
     permissions,
     banners,
     coupons,
+    settings,
     toggleBannerActive,
     saveBanner,
     deleteBanner,
     toggleCouponActive,
     saveCoupon,
     deleteCoupon,
+    updateSettings,
     uploadImage,
+    uploadVideo,
     showToast,
   } = useAdminState();
 
-  const [tab, setTab] = useState<"banners" | "coupons">("coupons");
+  const [tab, setTab] = useState<"banners" | "coupons" | "categories">("banners");
+
+  const [cropState, setCropState] = useState<{
+    file: File;
+    target: "BANNER" | number;
+    aspect: "16:9" | "1:1";
+  } | null>(null);
+  const [catList, setCatList] = useState<CategoryConfigItem[]>(DEFAULT_CATEGORIES);
+  const [promoVideoUrl, setPromoVideoUrl] = useState("");
+  const [promoVideoTitle, setPromoVideoTitle] = useState("The Art of Royal Blending");
+  const [promoVideoSubtitle, setPromoVideoSubtitle] = useState(
+    "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud."
+  );
+  const [promoVideoLink, setPromoVideoLink] = useState("/products?category=Oud");
+  const [videoUploading, setVideoUploading] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoStatsMsg, setVideoStatsMsg] = useState<string | null>(null);
+  const [savingMediaSettings, setSavingMediaSettings] = useState(false);
+  const [seedingHero, setSeedingHero] = useState(false);
+
+  useEffect(() => {
+    if (!settings) return;
+    if (Array.isArray(settings.categoryConfig) && settings.categoryConfig.length > 0) {
+      setCatList(
+        settings.categoryConfig
+          .slice()
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+      );
+    }
+    setPromoVideoUrl(settings.promoVideoUrl ?? "");
+    if (settings.promoVideoTitle) setPromoVideoTitle(settings.promoVideoTitle);
+    if (settings.promoVideoSubtitle) setPromoVideoSubtitle(settings.promoVideoSubtitle);
+    if (settings.promoVideoLink) setPromoVideoLink(settings.promoVideoLink);
+  }, [settings]);
 
   const [bannerModal, setBannerModal] = useState(false);
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
@@ -190,19 +245,184 @@ export default function AdminMarketingPage() {
     setConfirmDelete(null);
   };
 
+  const handleCropConfirm = async (croppedFile: File) => {
+    const target = cropState?.target;
+    setCropState(null);
+    if (target === undefined) return;
+    try {
+      const url = await uploadImage(croppedFile);
+      if (target === "BANNER") {
+        setBImage(url);
+        showToast("Banner image cropped & uploaded.");
+      } else if (typeof target === "number") {
+        setCatList((prev) =>
+          prev.map((item, idx) =>
+            idx === target ? { ...item, imageUrl: url } : item
+          )
+        );
+        showToast("Category image cropped & uploaded.");
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Image upload failed");
+    }
+  };
+
+  const moveCategory = (idx: number, dir: -1 | 1) => {
+    setCatList((prev) => {
+      const next = [...prev];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next.map((c, i) => ({ ...c, sortOrder: i + 1 }));
+    });
+  };
+
+  const handleSaveCategoryAndVideo = async () => {
+    setSavingMediaSettings(true);
+    try {
+      const normalizedCats = catList.map((c, i) => ({
+        ...c,
+        slug: c.slug.trim() || c.label.trim(),
+        label: c.label.trim() || c.slug.trim(),
+        sortOrder: i + 1,
+      }));
+      await updateSettings({
+        categoryConfig: normalizedCats,
+        promoVideoUrl: promoVideoUrl.trim(),
+        promoVideoTitle: promoVideoTitle.trim(),
+        promoVideoSubtitle: promoVideoSubtitle.trim(),
+        promoVideoLink: promoVideoLink.trim() || "/products",
+      });
+      showToast("Categories order, images & homepage video saved live.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save changes");
+    } finally {
+      setSavingMediaSettings(false);
+    }
+  };
+
+  const handleVideoPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setVideoUploading(true);
+    setVideoProgress(5);
+    setVideoStatsMsg("Compressing video in browser...");
+    try {
+      const { url, stats } = await uploadVideo(file, (pct) =>
+        setVideoProgress(pct)
+      );
+      setPromoVideoUrl(url);
+      const origMb = (stats.originalBytes / (1024 * 1024)).toFixed(2);
+      const compMb = (stats.compressedBytes / (1024 * 1024)).toFixed(2);
+      setVideoStatsMsg(
+        stats.wasCompressed
+          ? `Compressed ${stats.savedPercent}% (${origMb} MB -> ${compMb} MB) & uploaded.`
+          : `Uploaded (${compMb} MB).`
+      );
+      showToast("Promo video uploaded! Click Save Changes below to publish.");
+    } catch (err) {
+      setVideoStatsMsg(null);
+      showToast(err instanceof Error ? err.message : "Video upload failed");
+    } finally {
+      setVideoUploading(false);
+    }
+  };
+
+  const handleSeedHeroBanners = async () => {
+    setSeedingHero(true);
+    try {
+      const starterSlides = [
+        {
+          eyebrow: "ROYAL HERITAGE COLLECTION",
+          title: "Rare Assam Oud & Artisanal Attar",
+          subtitle:
+            "Small-batch pure extraits and traditional deg-bhapka distillations crafted for enduring presence.",
+          ctaLabel: "Shop Oud Series",
+          link: "/products?category=Oud",
+          image: "/images/hero-oud.jpg",
+        },
+        {
+          eyebrow: "NO ALCOHOL • PURE CONCENTRATION",
+          title: "Sacred Musk & Taif Rose Attars",
+          subtitle:
+            "Skin-loving botanical oils bottled in Solapur for devotional serenity and celebration.",
+          ctaLabel: "Explore Pure Attars",
+          link: "/products?category=Attar",
+          image: "/images/hero-attar.jpg",
+        },
+        {
+          eyebrow: "GIFTING & COLLECTOR'S COFFRETS",
+          title: "Curated Luxury Perfumes & Bakhoor",
+          subtitle:
+            "Presented in royal velvet coffrets for weddings, Eid gifting, and distinguished collections.",
+          ctaLabel: "Browse Collection",
+          link: "/products",
+          image: "/images/hero-collection.jpg",
+        },
+      ];
+      for (let i = 0; i < starterSlides.length; i += 1) {
+        const s = starterSlides[i];
+        await saveBanner(
+          {
+            id: `bn-seed-${Date.now()}-${i}`,
+            eyebrow: s.eyebrow,
+            title: s.title,
+            subtitle: s.subtitle,
+            ctaLabel: s.ctaLabel,
+            link: s.link,
+            image: s.image,
+            theme: "dark",
+            position: "HERO",
+            startDate: "2026-01-01",
+            endDate: "2028-12-31",
+            sortOrder: i + 1,
+            isActive: true,
+          },
+          true
+        );
+      }
+      showToast("3 starting Hero images created. Edit & crop any slide anytime.");
+    } finally {
+      setSeedingHero(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-semibold sm:text-3xl">
-            Banners, Ads &amp; Promo Coupons
+            Banners, Categories, Video &amp; Coupons
           </h1>
           <p className="text-xs text-neutral-500">
-            Synced live to your customer storefront.
+            Control homepage hero slides, category images &amp; menu sort order, promo video, and discount coupons.
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("banners")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold uppercase ${
+              tab === "banners"
+                ? "bg-[#0E0E10] text-[#D6B166]"
+                : "border border-[#E8E2D7] bg-white"
+            }`}
+          >
+            <Megaphone className="h-3.5 w-3.5" /> Hero Banners ({banners.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("categories")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold uppercase ${
+              tab === "categories"
+                ? "bg-[#0E0E10] text-[#D6B166]"
+                : "border border-[#E8E2D7] bg-white"
+            }`}
+          >
+            <Grid className="h-3.5 w-3.5" /> Categories &amp; Video
+          </button>
           <button
             type="button"
             onClick={() => setTab("coupons")}
@@ -214,30 +434,35 @@ export default function AdminMarketingPage() {
           >
             <Tag className="h-3.5 w-3.5" /> Coupons ({coupons.length})
           </button>
-          <button
-            type="button"
-            onClick={() => setTab("banners")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold uppercase ${
-              tab === "banners"
-                ? "bg-[#0E0E10] text-[#D6B166]"
-                : "border border-[#E8E2D7] bg-white"
-            }`}
-          >
-            <Megaphone className="h-3.5 w-3.5" /> Banners ({banners.length})
-          </button>
         </div>
       </div>
 
       {tab === "banners" ? (
         <div className="space-y-4">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={openNewBanner}
-              className="inline-flex items-center gap-2 bg-[#0E0E10] px-4 py-2.5 text-xs font-semibold uppercase text-[#D6B166]"
-            >
-              <Plus className="h-4 w-4" /> Create Banner Ad
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-neutral-600">
+              First 3 active <strong>HERO</strong> banners power the main starting slider on the homepage.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {banners.filter((b) => b.position === "HERO").length === 0 && (
+                <button
+                  type="button"
+                  disabled={seedingHero}
+                  onClick={() => void handleSeedHeroBanners()}
+                  className="inline-flex items-center gap-2 border border-[#B88933] bg-[#FAF8F4] px-4 py-2.5 text-xs font-semibold uppercase text-[#141414] hover:bg-[#B88933] hover:text-white disabled:opacity-50"
+                >
+                  <Sparkles className="h-4 w-4 text-[#B88933]" />
+                  {seedingHero ? "Loading..." : "Load 3 Starting Hero Slides"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={openNewBanner}
+                className="inline-flex items-center gap-2 bg-[#0E0E10] px-4 py-2.5 text-xs font-semibold uppercase text-[#D6B166]"
+              >
+                <Plus className="h-4 w-4" /> Create Banner Ad
+              </button>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {banners.map((b) => (
@@ -303,6 +528,289 @@ export default function AdminMarketingPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      ) : tab === "categories" ? (
+        <div className="space-y-6">
+          {/* Promo Video Showcase Card */}
+          <div className="rounded-xl border border-[#E8E2D7] bg-white p-5 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4EFE6] pb-3">
+              <div className="flex items-center gap-2.5">
+                <Film className="h-5 w-5 text-[#B88933]" />
+                <div>
+                  <h2 className="font-serif text-lg font-semibold">
+                    Homepage Promo Video Showcase
+                  </h2>
+                  <p className="text-[11px] text-neutral-500">
+                    Replaces the mid-page image right below Shop By Category. Compressed up to 90–99% in-browser and cached locally on customer phones.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingMediaSettings}
+                onClick={() => void handleSaveCategoryAndVideo()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E0E10] px-4 py-2 font-semibold uppercase text-[#D6B166] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingMediaSettings ? "Saving..." : "Save Video & Categories"}
+              </button>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-3">
+                <div>
+                  <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                    Upload Video (MP4 / WebM / MOV)
+                  </label>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#B88933] bg-[#FAF8F4] px-3.5 py-2 font-semibold text-[#141414] hover:bg-[#B88933] hover:text-white">
+                      <UploadCloud className="h-4 w-4 text-[#B88933]" />
+                      {videoUploading
+                        ? `Compressing ${videoProgress}%...`
+                        : "Choose Video & Auto-Compress"}
+                      <input
+                        type="file"
+                        accept="video/*"
+                        disabled={videoUploading}
+                        onChange={(e) => void handleVideoPick(e)}
+                        className="hidden"
+                      />
+                    </label>
+                    {promoVideoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPromoVideoUrl("");
+                          setVideoStatsMsg(null);
+                        }}
+                        className="rounded border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Remove Video
+                      </button>
+                    )}
+                  </div>
+                  {videoStatsMsg && (
+                    <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">
+                      {videoStatsMsg}
+                    </p>
+                  )}
+                </div>
+
+                <input
+                  value={promoVideoUrl}
+                  onChange={(e) => setPromoVideoUrl(e.target.value)}
+                  placeholder="Promo video URL (auto-filled after upload)"
+                  className="w-full border border-[#E8E2D7] px-3 py-2"
+                />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    value={promoVideoTitle}
+                    onChange={(e) => setPromoVideoTitle(e.target.value)}
+                    placeholder="Overlay Headline"
+                    className="w-full border border-[#E8E2D7] px-3 py-2"
+                  />
+                  <input
+                    value={promoVideoLink}
+                    onChange={(e) => setPromoVideoLink(e.target.value)}
+                    placeholder="Button Link (/products?category=Oud)"
+                    className="w-full border border-[#E8E2D7] px-3 py-2"
+                  />
+                </div>
+                <input
+                  value={promoVideoSubtitle}
+                  onChange={(e) => setPromoVideoSubtitle(e.target.value)}
+                  placeholder="Overlay Subtitle"
+                  className="w-full border border-[#E8E2D7] px-3 py-2"
+                />
+              </div>
+
+              <div className="flex items-center justify-center overflow-hidden rounded-xl border border-[#E8E2D7] bg-[#0E0E10] min-h-[180px]">
+                {promoVideoUrl.trim() ? (
+                  <video
+                    src={promoVideoUrl.trim()}
+                    controls
+                    muted
+                    loop
+                    playsInline
+                    className="max-h-56 w-full object-cover"
+                  />
+                ) : (
+                  <div className="p-6 text-center text-neutral-400">
+                    <Film className="mx-auto mb-2 h-7 w-7 text-[#D6B166]" />
+                    <p>No promo video uploaded yet.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Categories Images & Menu Sort Order */}
+          <div className="rounded-xl border border-[#E8E2D7] bg-white p-5 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4EFE6] pb-3">
+              <div>
+                <h2 className="font-serif text-lg font-semibold">
+                  Categories Images &amp; Menu Order
+                </h2>
+                <p className="text-[11px] text-neutral-500">
+                  Use arrows to sort how categories appear in the Storefront Menu &amp; &quot;Shop By Category&quot; section.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCatList((prev) => [
+                      ...prev,
+                      {
+                        slug: `Category ${prev.length + 1}`,
+                        label: `New Category ${prev.length + 1}`,
+                        subtitle: "Curated Fragrance Series",
+                        imageUrl: "",
+                        sortOrder: prev.length + 1,
+                        isVisible: true,
+                      },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E8E2D7] px-3 py-2 font-semibold hover:border-[#B88933]"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Category
+                </button>
+                <button
+                  type="button"
+                  disabled={savingMediaSettings}
+                  onClick={() => void handleSaveCategoryAndVideo()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E0E10] px-4 py-2 font-semibold uppercase text-[#D6B166] disabled:opacity-50"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingMediaSettings ? "Saving..." : "Save Categories"}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {catList.map((cat, idx) => (
+                <div
+                  key={`${cat.slug}-${idx}`}
+                  className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E2D7] bg-[#FAF8F4]/70 p-3"
+                >
+                  <div className="flex flex-col gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveCategory(idx, -1)}
+                      className="rounded border border-[#E8E2D7] bg-white p-1 disabled:opacity-30"
+                      title="Move up"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === catList.length - 1}
+                      onClick={() => moveCategory(idx, 1)}
+                      className="rounded border border-[#E8E2D7] bg-white p-1 disabled:opacity-30"
+                      title="Move down"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {cat.imageUrl ? (
+                    <img
+                      src={cat.imageUrl}
+                      alt={cat.label}
+                      className="h-16 w-16 shrink-0 rounded-lg border border-[#E8E2D7] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-[#E8E2D7] bg-white text-neutral-400">
+                      <ImageIcon className="h-5 w-5" />
+                    </div>
+                  )}
+
+                  <div className="grid min-w-[220px] flex-1 gap-2 sm:grid-cols-3">
+                    <input
+                      value={cat.label}
+                      onChange={(e) =>
+                        setCatList((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, label: e.target.value } : item
+                          )
+                        )
+                      }
+                      placeholder="Display Label"
+                      className="border border-[#E8E2D7] bg-white px-2.5 py-1.5 font-semibold"
+                    />
+                    <input
+                      value={cat.slug}
+                      onChange={(e) =>
+                        setCatList((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, slug: e.target.value } : item
+                          )
+                        )
+                      }
+                      placeholder="Filter Key (e.g. Oud)"
+                      className="border border-[#E8E2D7] bg-white px-2.5 py-1.5"
+                    />
+                    <input
+                      value={cat.subtitle ?? ""}
+                      onChange={(e) =>
+                        setCatList((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, subtitle: e.target.value }
+                              : item
+                          )
+                        )
+                      }
+                      placeholder="Subtitle"
+                      className="border border-[#E8E2D7] bg-white px-2.5 py-1.5"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#E8E2D7] bg-white px-3 py-1.5 font-semibold hover:border-[#B88933]">
+                      <UploadCloud className="h-3.5 w-3.5 text-[#B88933]" />
+                      Upload &amp; Crop
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!f) return;
+                          setCropState({
+                            file: f,
+                            target: idx,
+                            aspect: "1:1",
+                          });
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCatList((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, isVisible: !item.isVisible }
+                              : item
+                          )
+                        )
+                      }
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
+                        cat.isVisible
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-neutral-100 text-neutral-500"
+                      }`}
+                    >
+                      {cat.isVisible ? "Visible" : "Hidden"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : (
@@ -419,17 +927,20 @@ export default function AdminMarketingPage() {
                 className="flex-1 border border-[#E8E2D7] px-3 py-2"
               />
               <label className="inline-flex cursor-pointer items-center gap-1 border border-[#E8E2D7] px-3 py-2 font-semibold">
-                <UploadCloud className="h-3.5 w-3.5 text-[#B88933]" /> Upload
+                <UploadCloud className="h-3.5 w-3.5 text-[#B88933]" /> Crop &amp; Upload
                 <input
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={async (e) => {
+                  onChange={(e) => {
                     const f = e.target.files?.[0];
+                    e.target.value = "";
                     if (!f) return;
-                    const url = await uploadImage(f);
-                    setBImage(url);
-                    showToast("Banner image uploaded.");
+                    setCropState({
+                      file: f,
+                      target: "BANNER",
+                      aspect: "16:9",
+                    });
                   }}
                 />
               </label>
@@ -606,6 +1117,18 @@ export default function AdminMarketingPage() {
           </div>
         </div>
       )}
+
+      <ImageCropperModal
+        file={cropState?.file ?? null}
+        title={
+          cropState?.target === "BANNER"
+            ? "Crop Homepage Banner Image"
+            : "Crop Category Image"
+        }
+        defaultAspect={cropState?.aspect ?? "1:1"}
+        onCancel={() => setCropState(null)}
+        onConfirm={(croppedFile) => void handleCropConfirm(croppedFile)}
+      />
     </div>
   );
 }

@@ -9,6 +9,11 @@ import {
   rupeesToPaise,
 } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import {
+  isMissingColumnError,
+  normalizeCategoryConfig,
+  normalizeCdnUrl,
+} from "@/lib/server/cdn";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +86,16 @@ function serializeSettings(
     locationApiKeys: Array.isArray(row.locationApiKeys)
       ? (row.locationApiKeys as string[])
       : [],
+    categoryConfig: normalizeCategoryConfig(row.categoryConfig),
+    promoVideoUrl: normalizeCdnUrl(
+      typeof row.promoVideoUrl === "string" ? row.promoVideoUrl : ""
+    ),
+    promoVideoTitle: String(row.promoVideoTitle ?? "The Art of Royal Blending"),
+    promoVideoSubtitle: String(
+      row.promoVideoSubtitle ??
+        "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud."
+    ),
+    promoVideoLink: String(row.promoVideoLink ?? "/products?category=Oud"),
     ...(effectivePermissions !== undefined ? { effectivePermissions } : {}),
   };
 }
@@ -278,39 +293,81 @@ export async function PATCH(req: NextRequest) {
       })
     : current.managerPermissions;
 
-  const { data: updated, error } = await sb
+  const storefrontMediaPatch: Record<string, unknown> = {};
+  if (body.categoryConfig !== undefined) {
+    storefrontMediaPatch.categoryConfig = normalizeCategoryConfig(
+      body.categoryConfig
+    );
+  }
+  if (body.promoVideoUrl !== undefined) {
+    storefrontMediaPatch.promoVideoUrl = normalizeCdnUrl(
+      String(body.promoVideoUrl ?? "")
+    );
+  }
+  if (body.promoVideoTitle !== undefined) {
+    storefrontMediaPatch.promoVideoTitle = String(
+      body.promoVideoTitle ?? ""
+    ).trim();
+  }
+  if (body.promoVideoSubtitle !== undefined) {
+    storefrontMediaPatch.promoVideoSubtitle = String(
+      body.promoVideoSubtitle ?? ""
+    ).trim();
+  }
+  if (body.promoVideoLink !== undefined) {
+    storefrontMediaPatch.promoVideoLink =
+      String(body.promoVideoLink ?? "/products").trim() || "/products";
+  }
+
+  const baseUpdate = {
+    shopName: (body.shopName as string) ?? current.shopName,
+    tagline: (body.tagline as string) ?? current.tagline,
+    address: (body.address as string) ?? current.address,
+    phone: (body.phone as string) ?? current.phone,
+    email: (body.email as string) ?? current.email,
+    gstin: (body.gstin as string) ?? current.gstin,
+    invoiceFooter: (body.invoiceFooter as string) ?? current.invoiceFooter,
+    deliveryChargePaise:
+      body.deliveryCharge !== undefined
+        ? rupeesToPaise(Number(body.deliveryCharge))
+        : current.deliveryChargePaise,
+    freeDeliveryPaise:
+      body.freeDeliveryAbove !== undefined
+        ? rupeesToPaise(Number(body.freeDeliveryAbove))
+        : current.freeDeliveryPaise,
+    lowStockDefault:
+      body.lowStockDefault !== undefined
+        ? Number(body.lowStockDefault)
+        : current.lowStockDefault,
+    helperCanDiscount:
+      body.helperCanDiscount !== undefined
+        ? Boolean(body.helperCanDiscount)
+        : current.helperCanDiscount,
+    managerPermissions: nextPerms,
+    ...spPatch,
+    updatedAt: new Date().toISOString(),
+  };
+
+  let { data: updated, error } = await sb
     .from("ShopSettings")
     .update({
-      shopName: (body.shopName as string) ?? current.shopName,
-      tagline: (body.tagline as string) ?? current.tagline,
-      address: (body.address as string) ?? current.address,
-      phone: (body.phone as string) ?? current.phone,
-      email: (body.email as string) ?? current.email,
-      gstin: (body.gstin as string) ?? current.gstin,
-      invoiceFooter: (body.invoiceFooter as string) ?? current.invoiceFooter,
-      deliveryChargePaise:
-        body.deliveryCharge !== undefined
-          ? rupeesToPaise(Number(body.deliveryCharge))
-          : current.deliveryChargePaise,
-      freeDeliveryPaise:
-        body.freeDeliveryAbove !== undefined
-          ? rupeesToPaise(Number(body.freeDeliveryAbove))
-          : current.freeDeliveryPaise,
-      lowStockDefault:
-        body.lowStockDefault !== undefined
-          ? Number(body.lowStockDefault)
-          : current.lowStockDefault,
-      helperCanDiscount:
-        body.helperCanDiscount !== undefined
-          ? Boolean(body.helperCanDiscount)
-          : current.helperCanDiscount,
-      managerPermissions: nextPerms,
-      ...spPatch,
-      updatedAt: new Date().toISOString(),
+      ...baseUpdate,
+      ...storefrontMediaPatch,
     })
     .eq("id", "default")
     .select("*")
     .single();
+
+  if (error && isMissingColumnError(error)) {
+    const retry = await sb
+      .from("ShopSettings")
+      .update(baseUpdate)
+      .eq("id", "default")
+      .select("*")
+      .single();
+    updated = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });

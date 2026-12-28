@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   Camera,
   Edit3,
   Image as ImageIcon,
@@ -11,6 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { ImageCropperModal } from "@/components/ImageCropperModal";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
 import {
@@ -86,7 +89,10 @@ export default function AdminProductsPage() {
   const [badge, setBadge] = useState<Product["badge"]>(null);
   const [isFeatured, setIsFeatured] = useState(false);
   const [isNewArrival, setIsNewArrival] = useState(false);
-  const [image, setImage] = useState("");
+  const [isSingleVariant, setIsSingleVariant] = useState(false);
+  const [images, setImages] = useState<string[]>([]);
+  const [imageUrlInput, setImageUrlInput] = useState("");
+  const [cropQueueFile, setCropQueueFile] = useState<File | null>(null);
   const [description, setDescription] = useState("");
   const [variants, setVariants] = useState<ProductVariant[]>([]);
 
@@ -219,7 +225,9 @@ export default function AdminProductsPage() {
     setBadge(null);
     setIsFeatured(false);
     setIsNewArrival(true);
-    setImage("");
+    setIsSingleVariant(false);
+    setImages([]);
+    setImageUrlInput("");
     setDescription("");
     setKind("PERFUME");
     setCategory("Oud");
@@ -250,7 +258,9 @@ export default function AdminProductsPage() {
     setBadge(p.badge ?? null);
     setIsFeatured(Boolean(p.isFeatured));
     setIsNewArrival(Boolean(p.isNewArrival));
-    setImage(p.images[0] ?? "");
+    setIsSingleVariant(Boolean(p.isSingleVariant));
+    setImages(Array.isArray(p.images) ? p.images.filter(Boolean) : []);
+    setImageUrlInput("");
     setDescription(p.description);
     if (p.category === "Attar" || /attar|oil/i.test(p.concentration)) {
       setKind("ATTAR");
@@ -266,19 +276,35 @@ export default function AdminProductsPage() {
     setModalOpen(true);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+    setCropQueueFile(file);
+  };
+
+  const handleCropConfirmed = async (croppedFile: File) => {
+    setCropQueueFile(null);
     setUploading(true);
     try {
-      const url = await uploadImage(file);
-      setImage(url);
-      showToast("Product photo uploaded.");
+      const url = await uploadImage(croppedFile);
+      setImages((prev) => [...prev, url]);
+      showToast("Product photo cropped & uploaded.");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
     }
+  };
+
+  const moveImage = (idx: number, dir: -1 | 1) => {
+    setImages((prev) => {
+      const next = [...prev];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
   };
 
   const addVariantRow = () => {
@@ -360,7 +386,7 @@ export default function AdminProductsPage() {
       description:
         description.trim() || "Handcrafted luxury fragrance from AMIN Perfumes.",
       story: existing?.story ?? "",
-      images: image.trim() ? [image.trim()] : [],
+      images: images.map((u) => u.trim()).filter(Boolean),
       topNotes: existing?.topNotes ?? ["Saffron", "Bergamot"],
       heartNotes: existing?.heartNotes ?? ["Aged Oud", "Taif Rose"],
       baseNotes: existing?.baseNotes ?? ["Amber", "Sandalwood"],
@@ -369,6 +395,7 @@ export default function AdminProductsPage() {
       isActive: existing?.isActive ?? true,
       isFeatured,
       isNewArrival,
+      isSingleVariant,
       variants: cleanedVariants,
     };
 
@@ -786,44 +813,104 @@ export default function AdminProductsPage() {
                   />
                   Show in New Arrivals
                 </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={isSingleVariant}
+                    onChange={(e) => setIsSingleVariant(e.target.checked)}
+                    className="h-4 w-4 accent-[#B88933]"
+                  />
+                  Single Volume Display Only (No multi-ML switcher)
+                </label>
               </div>
 
               <div>
                 <label className="font-semibold uppercase tracking-wider text-neutral-600">
-                  Product Image (Camera / Gallery or URL)
+                  Product Gallery Photos (Crop &amp; Slide Multiple Images)
                 </label>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   <input
-                    value={image}
-                    onChange={(e) => setImage(e.target.value)}
-                    placeholder="Upload an image or paste image URL..."
+                    value={imageUrlInput}
+                    onChange={(e) => setImageUrlInput(e.target.value)}
+                    placeholder="Paste image URL & click Add URL, or upload & crop..."
                     className="min-w-44 flex-1 border border-[#E8E2D7] px-3 py-2 text-sm"
                   />
+                  {imageUrlInput.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImages((prev) => [...prev, imageUrlInput.trim()]);
+                        setImageUrlInput("");
+                      }}
+                      className="border border-[#B88933] bg-[#FAF8F4] px-3 py-2 font-semibold text-[#B88933]"
+                    >
+                      + Add URL
+                    </button>
+                  )}
                   <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-2 font-semibold hover:border-[#B88933]">
                     <Camera className="h-4 w-4 text-[#B88933]" />
-                    {uploading ? "Uploading..." : "Camera / Gallery"}
+                    {uploading ? "Uploading..." : "Upload & Crop Photo"}
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={(e) => void handleImageUpload(e)}
+                      onChange={handleImagePick}
                       className="hidden"
                     />
                   </label>
                 </div>
-                {image.trim() && (
-                  <div className="mt-2 flex items-center gap-3">
-                    <img
-                      src={image.trim()}
-                      alt="Product preview"
-                      className="h-14 w-14 rounded-md border border-[#E8E2D7] object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setImage("")}
-                      className="text-[11px] font-semibold text-red-600 hover:underline"
-                    >
-                      Remove image
-                    </button>
+                {images.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {images.map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        className="relative rounded-lg border border-[#E8E2D7] bg-[#FAF8F4] p-1.5"
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Product ${idx + 1}`}
+                          className="aspect-square w-full rounded object-cover"
+                        />
+                        {idx === 0 && (
+                          <span className="absolute left-2.5 top-2.5 rounded bg-[#0E0E10]/85 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#D6B166]">
+                            Primary
+                          </span>
+                        )}
+                        <div className="mt-1.5 flex items-center justify-between gap-1">
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveImage(idx, -1)}
+                              className="rounded border border-[#E8E2D7] bg-white p-1 disabled:opacity-30"
+                              title="Move left"
+                            >
+                              <ArrowLeft className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === images.length - 1}
+                              onClick={() => moveImage(idx, 1)}
+                              className="rounded border border-[#E8E2D7] bg-white p-1 disabled:opacity-30"
+                              title="Move right"
+                            >
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setImages((prev) =>
+                                prev.filter((_, imgIdx) => imgIdx !== idx)
+                              )
+                            }
+                            className="rounded border border-red-200 bg-white px-1.5 py-1 text-[10px] font-semibold text-red-600 hover:bg-red-50"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -1061,6 +1148,14 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
+
+      <ImageCropperModal
+        file={cropQueueFile}
+        title="Crop Product Photo"
+        defaultAspect="1:1"
+        onCancel={() => setCropQueueFile(null)}
+        onConfirm={(croppedFile) => void handleCropConfirmed(croppedFile)}
+      />
     </div>
   );
 }

@@ -23,12 +23,18 @@ export async function POST(req: NextRequest) {
 
   const sb = getSupabaseAdmin();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const objectPath = `uploads/${Date.now()}-${safeName}`;
+  const isVideo =
+    file.type.startsWith("video/") || /\.(webm|mp4|mov|m4v)$/i.test(safeName);
+  const folder = isVideo ? "videos" : "uploads";
+  const objectPath = `${folder}/${Date.now()}-${safeName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
-  const contentType =
-    safeName.toLowerCase().endsWith(".webp")
-      ? "image/webp"
-      : file.type || "application/octet-stream";
+  const contentType = safeName.toLowerCase().endsWith(".webp")
+    ? "image/webp"
+    : safeName.toLowerCase().endsWith(".webm")
+    ? "video/webm"
+    : safeName.toLowerCase().endsWith(".mp4")
+    ? "video/mp4"
+    : file.type || "application/octet-stream";
 
   const { error } = await sb.storage
     .from("amin-media")
@@ -45,15 +51,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const cdnBase = process.env.NEXT_PUBLIC_CDN_BASE_URL?.replace(/\/$/, "");
-  if (cdnBase) {
-    return NextResponse.json({
-      url: `${cdnBase}/amin-media/${objectPath}`,
-      path: objectPath,
-    });
-  }
-
-  const { data } = sb.storage.from("amin-media").getPublicUrl(objectPath);
-  return NextResponse.json({ url: data.publicUrl, path: objectPath });
+  const cdnBase = (
+    process.env.NEXT_PUBLIC_CDN_BASE_URL || "https://cdn.aminperfumes.in"
+  ).replace(/\/$/, "");
+  return NextResponse.json({
+    url: `${cdnBase}/amin-media/${objectPath}`,
+    path: objectPath,
+  });
 }
 

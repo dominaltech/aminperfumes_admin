@@ -7,6 +7,7 @@ import {
   rupeesToPaise,
 } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { isMissingColumnError, normalizeCdnUrl } from "@/lib/server/cdn";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,9 @@ function serializeProduct(
     reviewCount: p.reviewCount ?? 0,
     description: p.description,
     story: p.story ?? "",
-    images: p.images ?? [],
+    images: Array.isArray(p.images)
+      ? (p.images as string[]).map((img) => normalizeCdnUrl(img)).filter(Boolean)
+      : [],
     topNotes: p.topNotes ?? [],
     heartNotes: p.heartNotes ?? [],
     baseNotes: p.baseNotes ?? [],
@@ -40,6 +43,7 @@ function serializeProduct(
     isActive: p.isActive,
     isFeatured: p.isFeatured,
     isNewArrival: p.isNewArrival,
+    isSingleVariant: Boolean(p.isSingleVariant),
     variants: variants.map((v) => ({
       id: v.id,
       productId: v.productId,
@@ -139,6 +143,7 @@ export async function POST(req: NextRequest) {
     isActive?: boolean;
     isFeatured?: boolean;
     isNewArrival?: boolean;
+    isSingleVariant?: boolean;
     variants: Array<{
       mlSize: string;
       price?: number;
@@ -154,31 +159,46 @@ export async function POST(req: NextRequest) {
   };
 
   const sb = getSupabaseAdmin();
-  const { data: product, error } = await sb
+  const baseInsert = {
+    slug: body.slug.trim(),
+    name: body.name.trim(),
+    brand: body.brand.trim(),
+    category: body.category.trim(),
+    tags: body.tags ?? [],
+    scentFamily: body.scentFamily.trim(),
+    concentration: body.concentration.trim(),
+    badge: body.badge ?? null,
+    description: body.description,
+    story: body.story ?? "",
+    images: (body.images ?? []).map((img) => normalizeCdnUrl(img)).filter(Boolean),
+    topNotes: body.topNotes ?? [],
+    heartNotes: body.heartNotes ?? [],
+    baseNotes: body.baseNotes ?? [],
+    longevity: body.longevity ?? "",
+    sillage: body.sillage ?? "",
+    isActive: body.isActive ?? true,
+    isFeatured: body.isFeatured ?? false,
+    isNewArrival: body.isNewArrival ?? false,
+  };
+
+  let { data: product, error } = await sb
     .from("Product")
     .insert({
-      slug: body.slug.trim(),
-      name: body.name.trim(),
-      brand: body.brand.trim(),
-      category: body.category.trim(),
-      tags: body.tags ?? [],
-      scentFamily: body.scentFamily.trim(),
-      concentration: body.concentration.trim(),
-      badge: body.badge ?? null,
-      description: body.description,
-      story: body.story ?? "",
-      images: body.images ?? [],
-      topNotes: body.topNotes ?? [],
-      heartNotes: body.heartNotes ?? [],
-      baseNotes: body.baseNotes ?? [],
-      longevity: body.longevity ?? "",
-      sillage: body.sillage ?? "",
-      isActive: body.isActive ?? true,
-      isFeatured: body.isFeatured ?? false,
-      isNewArrival: body.isNewArrival ?? false,
+      ...baseInsert,
+      isSingleVariant: Boolean(body.isSingleVariant),
     })
     .select("*")
     .single();
+
+  if (error && isMissingColumnError(error)) {
+    const retry = await sb
+      .from("Product")
+      .insert(baseInsert)
+      .select("*")
+      .single();
+    product = retry.data;
+    error = retry.error;
+  }
 
   if (error || !product) {
     return NextResponse.json(

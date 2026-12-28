@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
 import { checkStaffPermission } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { normalizeCdnUrl } from "@/lib/server/cdn";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,12 @@ export async function GET(req: NextRequest) {
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 500 });
   }
-  return NextResponse.json(data ?? []);
+  return NextResponse.json(
+    (data ?? []).map((b) => ({
+      ...b,
+      image: normalizeCdnUrl(String(b.image ?? "")),
+    }))
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -52,7 +58,7 @@ export async function POST(req: NextRequest) {
       subtitle: String(body.subtitle ?? "").trim(),
       ctaLabel: String(body.ctaLabel ?? "Shop Now").trim(),
       link: String(body.link ?? "/products").trim(),
-      image: String(body.image ?? "/images/hero-oud.jpg").trim(),
+      image: normalizeCdnUrl(String(body.image ?? "/images/hero-oud.jpg")),
       theme: String(body.theme ?? "dark"),
       position: String(body.position ?? "HERO"),
       startDate: new Date(String(body.startDate ?? "2026-01-01")).toISOString(),

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
 import { checkStaffPermission } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { normalizeCdnUrl } from "@/lib/server/cdn";
 
 export async function PATCH(
   req: NextRequest,
@@ -28,7 +29,9 @@ export async function PATCH(
   if (body.subtitle !== undefined) patch.subtitle = String(body.subtitle).trim();
   if (body.ctaLabel !== undefined) patch.ctaLabel = String(body.ctaLabel).trim();
   if (body.link !== undefined) patch.link = String(body.link).trim();
-  if (body.image !== undefined) patch.image = String(body.image).trim();
+  if (body.image !== undefined) {
+    patch.image = normalizeCdnUrl(String(body.image));
+  }
   if (body.position !== undefined) patch.position = String(body.position);
   if (body.isActive !== undefined) patch.isActive = Boolean(body.isActive);
 

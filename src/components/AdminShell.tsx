@@ -71,7 +71,7 @@ const ADMIN_NAV: NavItem[] = [
     permKey: "canViewCustomers",
   },
   {
-    label: "Banners & Coupons",
+    label: "Banners, Categories & Video",
     href: "/marketing",
     icon: Megaphone,
     permKey: "canManageMarketing",
