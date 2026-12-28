@@ -9,8 +9,8 @@ export interface VideoCompressionResult {
 }
 
 /**
- * Compresses an arbitrary video file in-browser via HTML5 <video> + <canvas> +
- * MediaRecorder down ~90-99% (muted 720p max WebM at ~450 kbps) before upload.
+ * Encodes & crops a video file in-browser via HTML5 <video> + <canvas> +
+ * Web Audio capture + MediaRecorder into WebM with original sound intact.
  * Falls back cleanly if browser MediaRecorder / canvas captureStream is unavailable.
  */
 export async function compressVideoInBrowser(
@@ -28,7 +28,7 @@ export async function compressVideoInBrowser(
   const maxWidth = opts.maxWidth ?? 720;
   const maxHeight = opts.maxHeight ?? 720;
   const videoBitsPerSecond = opts.videoBitsPerSecond ?? 420_000;
-  const maxDurationSec = opts.maxDurationSec ?? 25;
+  const maxDurationSec = opts.maxDurationSec ?? 45;
 
   if (
     typeof window === "undefined" ||
@@ -45,6 +45,8 @@ export async function compressVideoInBrowser(
   }
 
   const mimeCandidates = [
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
     "video/webm;codecs=vp9",
     "video/webm;codecs=vp8",
     "video/webm",
@@ -63,10 +65,13 @@ export async function compressVideoInBrowser(
 
   const objectUrl = URL.createObjectURL(inputFile);
   const video = document.createElement("video");
-  video.muted = true;
+  video.muted = false;
+  video.volume = 1;
   video.playsInline = true;
   video.preload = "auto";
   video.src = objectUrl;
+
+  let audioCtx: AudioContext | null = null;
 
   try {
     await new Promise<void>((resolve, reject) => {
@@ -113,10 +118,51 @@ export async function compressVideoInBrowser(
       };
     }
 
-    const stream = canvas.captureStream(24);
-    const recorder = new MediaRecorder(stream, {
+    const canvasStream = canvas.captureStream(24);
+    const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+
+    // Preserve original video audio silently without playing out of Admin speakers
+    try {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (Ctx) {
+        audioCtx = new Ctx();
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume().catch(() => {});
+        }
+        const source = audioCtx.createMediaElementSource(video);
+        const dest = audioCtx.createMediaStreamDestination();
+        source.connect(dest);
+        for (const aTrack of dest.stream.getAudioTracks()) {
+          tracks.push(aTrack);
+        }
+      }
+    } catch {
+      // Fallback: also try native captureStream audio tracks if present
+      try {
+        const capVideo = video as HTMLVideoElement & {
+          captureStream?: () => MediaStream;
+        };
+        const vidStream = capVideo.captureStream?.();
+        if (vidStream) {
+          for (const aTrack of vidStream.getAudioTracks()) {
+            tracks.push(aTrack);
+          }
+        }
+      } catch {
+        // Proceed cleanly without audio if video has no audio channel
+      }
+    }
+
+    const combinedStream = new MediaStream(tracks);
+    const recorder = new MediaRecorder(combinedStream, {
       mimeType: chosenMime,
       videoBitsPerSecond,
+      ...(tracks.some((t) => t.kind === "audio")
+        ? { audioBitsPerSecond: 96_000 }
+        : {}),
     });
     const chunks: BlobPart[] = [];
     recorder.ondataavailable = (ev) => {
@@ -158,8 +204,11 @@ export async function compressVideoInBrowser(
       if (finished) return;
       ctx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, targetW, targetH);
       const pct = Math.min(
-        99,
-        Math.round((video.currentTime / Math.max(0.5, totalSec)) * 100)
+        88,
+        Math.max(
+          5,
+          Math.round((video.currentTime / Math.max(0.5, totalSec)) * 88)
+        )
       );
       opts.onProgress?.(pct);
       if (video.ended || video.currentTime >= totalSec) {
@@ -177,7 +226,7 @@ export async function compressVideoInBrowser(
     );
     const compressedBlob = await stopped;
     window.clearTimeout(safetyTimeout);
-    opts.onProgress?.(100);
+    opts.onProgress?.(92);
 
     if (
       compressedBlob.size === 0 ||
@@ -219,6 +268,13 @@ export async function compressVideoInBrowser(
       wasCompressed: false,
     };
   } finally {
+    if (audioCtx) {
+      try {
+        await audioCtx.close();
+      } catch {
+        // ignore
+      }
+    }
     URL.revokeObjectURL(objectUrl);
   }
 }

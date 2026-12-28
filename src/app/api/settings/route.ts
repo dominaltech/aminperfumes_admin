@@ -96,12 +96,9 @@ function serializeSettings(
     promoVideoUrl: normalizeCdnUrl(
       typeof row.promoVideoUrl === "string" ? row.promoVideoUrl : ""
     ),
-    promoVideoTitle: String(row.promoVideoTitle ?? "The Art of Royal Blending"),
-    promoVideoSubtitle: String(
-      row.promoVideoSubtitle ??
-        "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud."
-    ),
-    promoVideoLink: String(row.promoVideoLink ?? "/products?category=Oud"),
+    promoVideoTitle: String(row.promoVideoTitle ?? ""),
+    promoVideoSubtitle: String(row.promoVideoSubtitle ?? ""),
+    promoVideoLink: String(row.promoVideoLink ?? "/products"),
     ...(effectivePermissions !== undefined ? { effectivePermissions } : {}),
   };
 }

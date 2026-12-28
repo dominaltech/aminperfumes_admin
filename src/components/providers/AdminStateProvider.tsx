@@ -987,6 +987,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     }
   ) => {
     const stats = await compressVideoInBrowser(file, opts ?? {});
+    opts?.onProgress?.(94);
     const fd = new FormData();
     fd.append("file", stats.file);
     fd.append("folder", "videos");
@@ -994,6 +995,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       method: "POST",
       body: fd,
     });
+    opts?.onProgress?.(100);
     return { url: res.url, stats };
   };
 

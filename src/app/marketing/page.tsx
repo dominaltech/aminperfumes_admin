@@ -68,11 +68,9 @@ export default function AdminMarketingPage() {
   const [videoCropFile, setVideoCropFile] = useState<File | null>(null);
   const [catList, setCatList] = useState<CategoryConfigItem[]>(DEFAULT_CATEGORIES);
   const [promoVideoUrl, setPromoVideoUrl] = useState("");
-  const [promoVideoTitle, setPromoVideoTitle] = useState("The Art of Royal Blending");
-  const [promoVideoSubtitle, setPromoVideoSubtitle] = useState(
-    "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud."
-  );
-  const [promoVideoLink, setPromoVideoLink] = useState("/products?category=Oud");
+  const [promoVideoTitle, setPromoVideoTitle] = useState("");
+  const [promoVideoSubtitle, setPromoVideoSubtitle] = useState("");
+  const [promoVideoLink, setPromoVideoLink] = useState("/products");
   const [videoUploading, setVideoUploading] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [videoStatsMsg, setVideoStatsMsg] = useState<string | null>(null);
@@ -89,9 +87,20 @@ export default function AdminMarketingPage() {
       );
     }
     setPromoVideoUrl(settings.promoVideoUrl ?? "");
-    if (settings.promoVideoTitle) setPromoVideoTitle(settings.promoVideoTitle);
-    if (settings.promoVideoSubtitle) setPromoVideoSubtitle(settings.promoVideoSubtitle);
-    if (settings.promoVideoLink) setPromoVideoLink(settings.promoVideoLink);
+    const rawCaption = (settings.promoVideoSubtitle ?? "").trim();
+    const isOldSeedCaption =
+      rawCaption ===
+        "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud." ||
+      rawCaption ===
+        "Concentrated extraits, pure attars & signature scents aged to perfection.";
+    setPromoVideoTitle(
+      settings.promoVideoTitle === "The Art of Royal Blending" ||
+        settings.promoVideoTitle === "Crafted for Lasting Presence"
+        ? ""
+        : settings.promoVideoTitle ?? ""
+    );
+    setPromoVideoSubtitle(isOldSeedCaption ? "" : rawCaption);
+    setPromoVideoLink(settings.promoVideoLink || "/products");
   }, [settings]);
 
   const [bannerModal, setBannerModal] = useState(false);
@@ -317,24 +326,25 @@ export default function AdminMarketingPage() {
     setVideoCropFile(null);
     setVideoUploading(true);
     setVideoProgress(5);
-    setVideoStatsMsg(`Cropping (${payload.formatLabel}) & compressing video...`);
+    setVideoStatsMsg("Uploading 5%...");
     try {
       const { url, stats } = await uploadVideo(payload.file, {
         crop: payload.crop,
         maxWidth: payload.maxWidth,
         maxHeight: payload.maxHeight,
         videoBitsPerSecond: payload.videoBitsPerSecond,
-        onProgress: (pct) => setVideoProgress(pct),
+        onProgress: (pct) => {
+          setVideoProgress(pct);
+          setVideoStatsMsg(`Uploading ${pct}%...`);
+        },
       });
       setPromoVideoUrl(url);
-      const origMb = (stats.originalBytes / (1024 * 1024)).toFixed(2);
-      const compMb = (stats.compressedBytes / (1024 * 1024)).toFixed(2);
+      setVideoProgress(100);
+      const sizeMb = (stats.compressedBytes / (1024 * 1024)).toFixed(2);
       setVideoStatsMsg(
-        stats.wasCompressed
-          ? `${payload.formatLabel}: Saved ${stats.savedPercent}% (${origMb} MB -> ${compMb} MB) & uploaded.`
-          : `${payload.formatLabel}: Uploaded (${compMb} MB).`
+        `Uploaded (${sizeMb} MB • ${payload.formatLabel}). Click Save Video & Categories to publish.`
       );
-      showToast("Promo video cropped & uploaded! Click Save Changes to publish.");
+      showToast("Video uploaded! Click Save Changes to publish.");
     } catch (err) {
       setVideoStatsMsg(null);
       showToast(err instanceof Error ? err.message : "Video upload failed");
@@ -556,7 +566,7 @@ export default function AdminMarketingPage() {
                     Homepage Promo Video Showcase
                   </h2>
                   <p className="text-[11px] text-neutral-500">
-                    Replaces the mid-page image right below Shop By Category. Compressed up to 90–99% in-browser and cached locally on customer phones.
+                    Upload &amp; format the featured video displayed on your storefront homepage.
                   </p>
                 </div>
               </div>
@@ -581,7 +591,7 @@ export default function AdminMarketingPage() {
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#B88933] bg-[#FAF8F4] px-3.5 py-2 font-semibold text-[#141414] hover:bg-[#B88933] hover:text-white">
                       <UploadCloud className="h-4 w-4 text-[#B88933]" />
                       {videoUploading
-                        ? `Compressing ${videoProgress}%...`
+                        ? `Uploading ${videoProgress}%...`
                         : "Choose Video, Crop & Format"}
                       <input
                         type="file"
@@ -619,39 +629,32 @@ export default function AdminMarketingPage() {
                 />
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input
-                    value={promoVideoTitle}
-                    onChange={(e) => setPromoVideoTitle(e.target.value)}
-                    placeholder="Overlay Headline"
+                    value={promoVideoSubtitle}
+                    onChange={(e) => setPromoVideoSubtitle(e.target.value)}
+                    placeholder="Optional Video Caption (leave blank for none)"
                     className="w-full border border-[#E8E2D7] px-3 py-2"
                   />
                   <input
                     value={promoVideoLink}
                     onChange={(e) => setPromoVideoLink(e.target.value)}
-                    placeholder="Button Link (/products?category=Oud)"
+                    placeholder="Explore Products Link (/products)"
                     className="w-full border border-[#E8E2D7] px-3 py-2"
                   />
                 </div>
-                <input
-                  value={promoVideoSubtitle}
-                  onChange={(e) => setPromoVideoSubtitle(e.target.value)}
-                  placeholder="Overlay Subtitle"
-                  className="w-full border border-[#E8E2D7] px-3 py-2"
-                />
               </div>
 
-              <div className="flex items-center justify-center overflow-hidden rounded-xl border border-[#E8E2D7] bg-[#0E0E10] min-h-[180px]">
+              <div className="flex items-center justify-center overflow-hidden rounded-xl border border-[#E8E2D7] bg-white min-h-[180px] p-2">
                 {promoVideoUrl.trim() ? (
                   <video
                     src={promoVideoUrl.trim()}
                     controls
-                    muted
                     loop
                     playsInline
-                    className="max-h-64 w-full bg-black object-contain"
+                    className="max-h-64 w-full bg-white object-contain"
                   />
                 ) : (
                   <div className="p-6 text-center text-neutral-400">
-                    <Film className="mx-auto mb-2 h-7 w-7 text-[#D6B166]" />
+                    <Film className="mx-auto mb-2 h-7 w-7 text-[#B88933]" />
                     <p>No promo video uploaded yet.</p>
                   </div>
                 )}

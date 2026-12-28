@@ -9,6 +9,8 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 
@@ -59,6 +61,7 @@ export function VideoCropperModal({
     "compact"
   );
   const [isPlaying, setIsPlaying] = useState(true);
+  const [previewMuted, setPreviewMuted] = useState(false);
   const [crop, setCrop] = useState<VideoCropRegion>({
     x: 0,
     y: 0,
@@ -298,7 +301,7 @@ export function VideoCropperModal({
                 ref={videoRef}
                 src={videoUrl}
                 autoPlay
-                muted
+                muted={previewMuted}
                 loop
                 playsInline
                 onLoadedMetadata={handleLoadedMetadata}
@@ -359,6 +362,21 @@ export function VideoCropperModal({
               </button>
               <button
                 type="button"
+                onClick={() => setPreviewMuted((m) => !m)}
+                className="inline-flex items-center gap-1 rounded border border-[#E8E2D7] bg-white px-2.5 py-1 text-[11px] font-semibold"
+              >
+                {previewMuted ? (
+                  <>
+                    <VolumeX className="h-3 w-3" /> Muted
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3 w-3" /> Sound On
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setAspectId("original");
                   setCrop({ x: 0, y: 0, w: 1, h: 1 });
@@ -387,8 +405,8 @@ export function VideoCropperModal({
                 }
                 className="rounded border border-[#E8E2D7] bg-white px-2 py-1 text-[11px] font-semibold"
               >
-                <option value="compact">90–99% Ultra-Compact (720p)</option>
-                <option value="hd">Balanced HD (1080p)</option>
+                <option value="compact">Standard Quality (720p)</option>
+                <option value="hd">High Quality (1080p)</option>
               </select>
             </div>
           </div>
@@ -408,7 +426,7 @@ export function VideoCropperModal({
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E0E10] px-5 py-2 text-xs font-semibold uppercase tracking-wider text-[#D6B166]"
           >
             <Check className="h-4 w-4" />
-            Crop, Compress &amp; Upload
+            Crop &amp; Upload
           </button>
         </div>
       </div>
