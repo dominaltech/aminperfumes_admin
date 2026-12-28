@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -132,6 +132,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
   const [enablingPush, setEnablingPush] = useState(false);
+
+  useEffect(() => {
+    const onWheel = () => {
+      const el = document.activeElement as HTMLInputElement | null;
+      if (el && el.tagName === "INPUT" && el.type === "number") {
+        el.blur();
+      }
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, []);
 
   if (pathname === "/login") {
     return <>{children}</>;

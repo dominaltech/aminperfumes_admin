@@ -532,8 +532,10 @@ export default function AdminMarketingPage() {
                   min={1}
                   max={cType === "PERCENT" ? 100 : undefined}
                   required
-                  value={cValue}
-                  onChange={(e) => setCValue(Number(e.target.value))}
+                  value={cValue === 0 ? "" : cValue}
+                  onChange={(e) =>
+                    setCValue(e.target.value === "" ? 0 : Number(e.target.value))
+                  }
                   placeholder={cType === "PERCENT" ? "e.g. 15" : "e.g. 200"}
                   className="mt-1 w-full border border-[#E8E2D7] px-2 py-2"
                 />
@@ -546,8 +548,10 @@ export default function AdminMarketingPage() {
                   type="number"
                   min={0}
                   required
-                  value={cMin}
-                  onChange={(e) => setCMin(Number(e.target.value))}
+                  value={cMin === 0 ? "" : cMin}
+                  onChange={(e) =>
+                    setCMin(e.target.value === "" ? 0 : Number(e.target.value))
+                  }
                   placeholder="e.g. 500"
                   className="mt-1 w-full border border-[#E8E2D7] px-2 py-2"
                 />

@@ -21,7 +21,7 @@ export async function PATCH(
 
   const { id } = await context.params;
   const body = (await req.json()) as Record<string, unknown>;
-  const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+  const patch: Record<string, unknown> = {};
 
   if (body.eyebrow !== undefined) patch.eyebrow = String(body.eyebrow).trim();
   if (body.title !== undefined) patch.title = String(body.title).trim();
