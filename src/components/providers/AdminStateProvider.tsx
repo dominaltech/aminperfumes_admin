@@ -189,7 +189,13 @@ interface AdminStateContextValue {
   uploadImage: (file: File) => Promise<string>;
   uploadVideo: (
     file: File,
-    onProgress?: (pct: number) => void
+    opts?: {
+      maxWidth?: number;
+      maxHeight?: number;
+      videoBitsPerSecond?: number;
+      crop?: { x: number; y: number; w: number; h: number };
+      onProgress?: (pct: number) => void;
+    }
   ) => Promise<{ url: string; stats: VideoCompressionResult }>;
   fetchReportExport: (type: string) => Promise<Record<string, unknown>[]>;
 
@@ -972,9 +978,15 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
 
   const uploadVideo = async (
     file: File,
-    onProgress?: (pct: number) => void
+    opts?: {
+      maxWidth?: number;
+      maxHeight?: number;
+      videoBitsPerSecond?: number;
+      crop?: { x: number; y: number; w: number; h: number };
+      onProgress?: (pct: number) => void;
+    }
   ) => {
-    const stats = await compressVideoInBrowser(file, { onProgress });
+    const stats = await compressVideoInBrowser(file, opts ?? {});
     const fd = new FormData();
     fd.append("file", stats.file);
     fd.append("folder", "videos");

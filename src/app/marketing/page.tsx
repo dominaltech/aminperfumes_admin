@@ -19,6 +19,10 @@ import {
   X,
 } from "lucide-react";
 import { ImageCropperModal } from "@/components/ImageCropperModal";
+import {
+  VideoCropConfirmPayload,
+  VideoCropperModal,
+} from "@/components/VideoCropperModal";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
 import { BannerAd, CategoryConfigItem, Coupon } from "@/lib/types";
@@ -61,6 +65,7 @@ export default function AdminMarketingPage() {
     target: "BANNER" | number;
     aspect: "16:9" | "1:1";
   } | null>(null);
+  const [videoCropFile, setVideoCropFile] = useState<File | null>(null);
   const [catList, setCatList] = useState<CategoryConfigItem[]>(DEFAULT_CATEGORIES);
   const [promoVideoUrl, setPromoVideoUrl] = useState("");
   const [promoVideoTitle, setPromoVideoTitle] = useState("The Art of Royal Blending");
@@ -301,26 +306,35 @@ export default function AdminMarketingPage() {
     }
   };
 
-  const handleVideoPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVideoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    setVideoCropFile(file);
+  };
+
+  const handleVideoCropConfirm = async (payload: VideoCropConfirmPayload) => {
+    setVideoCropFile(null);
     setVideoUploading(true);
     setVideoProgress(5);
-    setVideoStatsMsg("Compressing video in browser...");
+    setVideoStatsMsg(`Cropping (${payload.formatLabel}) & compressing video...`);
     try {
-      const { url, stats } = await uploadVideo(file, (pct) =>
-        setVideoProgress(pct)
-      );
+      const { url, stats } = await uploadVideo(payload.file, {
+        crop: payload.crop,
+        maxWidth: payload.maxWidth,
+        maxHeight: payload.maxHeight,
+        videoBitsPerSecond: payload.videoBitsPerSecond,
+        onProgress: (pct) => setVideoProgress(pct),
+      });
       setPromoVideoUrl(url);
       const origMb = (stats.originalBytes / (1024 * 1024)).toFixed(2);
       const compMb = (stats.compressedBytes / (1024 * 1024)).toFixed(2);
       setVideoStatsMsg(
         stats.wasCompressed
-          ? `Compressed ${stats.savedPercent}% (${origMb} MB -> ${compMb} MB) & uploaded.`
-          : `Uploaded (${compMb} MB).`
+          ? `${payload.formatLabel}: Saved ${stats.savedPercent}% (${origMb} MB -> ${compMb} MB) & uploaded.`
+          : `${payload.formatLabel}: Uploaded (${compMb} MB).`
       );
-      showToast("Promo video uploaded! Click Save Changes below to publish.");
+      showToast("Promo video cropped & uploaded! Click Save Changes to publish.");
     } catch (err) {
       setVideoStatsMsg(null);
       showToast(err instanceof Error ? err.message : "Video upload failed");
@@ -568,12 +582,12 @@ export default function AdminMarketingPage() {
                       <UploadCloud className="h-4 w-4 text-[#B88933]" />
                       {videoUploading
                         ? `Compressing ${videoProgress}%...`
-                        : "Choose Video & Auto-Compress"}
+                        : "Choose Video, Crop & Format"}
                       <input
                         type="file"
                         accept="video/*"
                         disabled={videoUploading}
-                        onChange={(e) => void handleVideoPick(e)}
+                        onChange={handleVideoPick}
                         className="hidden"
                       />
                     </label>
@@ -633,7 +647,7 @@ export default function AdminMarketingPage() {
                     muted
                     loop
                     playsInline
-                    className="max-h-56 w-full object-cover"
+                    className="max-h-64 w-full bg-black object-contain"
                   />
                 ) : (
                   <div className="p-6 text-center text-neutral-400">
@@ -1128,6 +1142,12 @@ export default function AdminMarketingPage() {
         defaultAspect={cropState?.aspect ?? "1:1"}
         onCancel={() => setCropState(null)}
         onConfirm={(croppedFile) => void handleCropConfirm(croppedFile)}
+      />
+
+      <VideoCropperModal
+        file={videoCropFile}
+        onCancel={() => setVideoCropFile(null)}
+        onConfirm={(payload) => void handleVideoCropConfirm(payload)}
       />
     </div>
   );

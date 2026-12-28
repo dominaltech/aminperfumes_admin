@@ -20,6 +20,7 @@ export async function compressVideoInBrowser(
     maxHeight?: number;
     videoBitsPerSecond?: number;
     maxDurationSec?: number;
+    crop?: { x: number; y: number; w: number; h: number };
     onProgress?: (pct: number) => void;
   } = {}
 ): Promise<VideoCompressionResult> {
@@ -77,9 +78,26 @@ export async function compressVideoInBrowser(
 
     const natW = video.videoWidth || maxWidth;
     const natH = video.videoHeight || maxHeight;
-    const scale = Math.min(1, maxWidth / natW, maxHeight / natH);
-    const targetW = Math.max(2, Math.round((natW * scale) / 2) * 2);
-    const targetH = Math.max(2, Math.round((natH * scale) / 2) * 2);
+    const hasCustomCrop = Boolean(
+      opts.crop &&
+        (opts.crop.x > 0.005 ||
+          opts.crop.y > 0.005 ||
+          opts.crop.w < 0.995 ||
+          opts.crop.h < 0.995)
+    );
+    const srcX = Math.max(0, (opts.crop?.x ?? 0) * natW);
+    const srcY = Math.max(0, (opts.crop?.y ?? 0) * natH);
+    const srcW = Math.min(
+      natW - srcX,
+      Math.max(16, (opts.crop?.w ?? 1) * natW)
+    );
+    const srcH = Math.min(
+      natH - srcY,
+      Math.max(16, (opts.crop?.h ?? 1) * natH)
+    );
+    const scale = Math.min(1, maxWidth / srcW, maxHeight / srcH);
+    const targetW = Math.max(2, Math.round((srcW * scale) / 2) * 2);
+    const targetH = Math.max(2, Math.round((srcH * scale) / 2) * 2);
 
     const canvas = document.createElement("canvas");
     canvas.width = targetW;
@@ -138,7 +156,7 @@ export async function compressVideoInBrowser(
 
     const drawLoop = () => {
       if (finished) return;
-      ctx.drawImage(video, 0, 0, targetW, targetH);
+      ctx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, targetW, targetH);
       const pct = Math.min(
         99,
         Math.round((video.currentTime / Math.max(0.5, totalSec)) * 100)
@@ -163,7 +181,9 @@ export async function compressVideoInBrowser(
 
     if (
       compressedBlob.size === 0 ||
-      (inputFile.type === "video/webm" && compressedBlob.size >= originalBytes)
+      (!hasCustomCrop &&
+        inputFile.type === "video/webm" &&
+        compressedBlob.size >= originalBytes)
     ) {
       return {
         file: inputFile,
