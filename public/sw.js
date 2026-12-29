@@ -1,4 +1,4 @@
-const CACHE_NAME = "amin-admin-shell-v4";
+const CACHE_NAME = "amin-admin-shell-v5";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
