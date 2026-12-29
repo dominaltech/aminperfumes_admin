@@ -396,3 +396,20 @@ export interface PaymentSessionRecord {
   createdAt: string;
 }
 
+export interface ProductReview {
+  id: string;
+  productId: string | null;
+  productName: string;
+  customerId?: string | null;
+  orderId?: string | null;
+  orderNo?: string | null;
+  reviewerName: string;
+  rating: number;
+  comment: string;
+  showOnProduct: boolean;
+  showOnHome: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
