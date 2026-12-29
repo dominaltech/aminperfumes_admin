@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { AdminLoginForm } from "@/components/AdminLoginForm";
+import { AminBrandLogo } from "@/components/AminBrandLogo";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { ManagerPermissions } from "@/lib/types";
 
@@ -304,16 +305,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         {/* Desktop Sidebar */}
         <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-[#0A0A0B] text-white lg:flex">
           <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-            <img
-              src="/amin-mark.svg"
-              alt="AMiN Perfumes"
-              className="h-9 w-9 shrink-0 rounded"
+            <AminBrandLogo
+              variant="mark"
+              className="h-8 w-auto shrink-0 text-[#D4AF37]"
+              label="AMiN Perfumes"
             />
             <div className="min-w-0">
-              <p className="font-serif text-lg font-semibold tracking-[0.22em] text-white">
-                AMiN
-              </p>
-              <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
+              <AminBrandLogo
+                variant="name"
+                className="h-[22px] w-auto text-white"
+                label="AMiN"
+              />
+              <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
                 {isAdmin ? "Admin Portal" : "Manager Portal"}
               </p>
             </div>
@@ -363,16 +366,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <img
-                src="/amin-mark.svg"
-                alt="AMiN"
-                className="h-7 w-7 shrink-0 rounded lg:hidden"
+              <AminBrandLogo
+                variant="mark"
+                className="h-6 w-auto shrink-0 text-[#B88933] lg:hidden"
+                label="AMiN"
               />
               <div className="min-w-0">
-                <p className="truncate font-serif text-sm font-semibold tracking-[0.14em] text-[#141414] sm:text-base">
-                  AMiN PERFUMES
-                </p>
-                <p className="truncate text-[10px] font-medium uppercase tracking-wider text-[#B88933]">
+                <AminBrandLogo
+                  variant="wordmark"
+                  className="h-[22px] w-auto text-[#141414] sm:h-[25px]"
+                  label="AMiN PERFUMES"
+                />
+                <p className="mt-0.5 truncate text-[10px] font-medium uppercase tracking-wider text-[#B88933]">
                   {isAdmin ? "Admin Executive Suite" : "Manager Operations"}
                 </p>
               </div>
@@ -622,12 +627,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="flex h-full w-72 max-w-[84vw] flex-col bg-[#0A0A0B] text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <div className="flex items-center gap-2.5">
-                <img
-                  src="/amin-mark.svg"
-                  alt="AMiN"
-                  className="h-7 w-7 rounded"
+                <AminBrandLogo
+                  variant="mark"
+                  className="h-7 w-auto text-[#D4AF37]"
+                  label="AMiN"
                 />
-                <span className="font-serif text-lg tracking-[0.2em]">AMiN</span>
+                <AminBrandLogo
+                  variant="name"
+                  className="h-[21px] w-auto text-white"
+                  label="AMiN"
+                />
               </div>
               <button
                 type="button"

@@ -29,10 +29,10 @@ function serializeSettings(
     phone: row.phone,
     email:
       !row.email ||
-      ["concierge@aminperfumes.in", "support@aminperfumes.in"].includes(
+      ["concierge@aminperfumes.in", "aminperfumesin@gmail.com"].includes(
         String(row.email).trim().toLowerCase()
       )
-        ? "aminperfumesin@gmail.com"
+        ? "support@aminperfumes.in"
         : row.email,
     gstin: row.gstin,
     invoiceFooter: row.invoiceFooter,

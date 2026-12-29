@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Lock, ShieldCheck, User, UserCog } from "lucide-react";
+import { AminBrandLogo } from "@/components/AminBrandLogo";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 
 export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
@@ -33,15 +34,17 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
     <div className="flex min-h-screen items-center justify-center bg-[#0E0E10] px-4 py-12">
       <div className="w-full max-w-md border border-white/15 bg-[#151518] p-8 text-white shadow-2xl">
         <div className="text-center">
-          <img
-            src="/amin-mark.svg"
-            alt="AMiN Perfumes"
-            className="mx-auto mb-3 h-12 w-12 rounded"
+          <AminBrandLogo
+            variant="mark"
+            className="mx-auto mb-3 h-11 w-auto text-[#D6B166]"
+            label="AMiN Perfumes"
           />
-          <span className="font-serif text-3xl font-semibold tracking-[0.28em]">
-            AMiN
-          </span>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.3em] text-[#D6B166]">
+          <AminBrandLogo
+            variant="wordmark"
+            className="mx-auto h-11 w-auto text-white"
+            label="AMiN PERFUMES"
+          />
+          <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-[#D6B166]">
             {loginMode === "ADMIN"
               ? "Admin Executive Portal"
               : "Manager Operations Portal"}
