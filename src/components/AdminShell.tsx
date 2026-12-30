@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  FolderTree,
   Gift,
   LayoutDashboard,
   LogOut,
@@ -53,6 +54,12 @@ const ADMIN_NAV: NavItem[] = [
     label: "Discovery Set",
     href: "/discovery-set",
     icon: Gift,
+    permKey: "canManageProducts",
+  },
+  {
+    label: "Categories",
+    href: "/categories",
+    icon: FolderTree,
     permKey: "canManageProducts",
   },
   {

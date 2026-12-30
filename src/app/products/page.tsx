@@ -1,21 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Camera,
+  Check,
+  ChevronDown,
   Edit3,
   Image as ImageIcon,
   Lock,
   Plus,
   Search,
   Trash2,
+  Truck,
   X,
 } from "lucide-react";
 import { ImageCropperModal } from "@/components/ImageCropperModal";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
+import {
+  DEFAULT_TOP_NOTE_OPTIONS,
+  LONGEVITY_OPTIONS,
+  SILLAGE_OPTIONS,
+} from "@/lib/fragrance-options";
 import {
   GenderCategory,
   Product,
@@ -23,12 +31,12 @@ import {
   ScentFamily,
 } from "@/lib/types";
 
-const ALL_CATEGORIES: GenderCategory[] = [
+const FALLBACK_CATEGORIES: GenderCategory[] = [
   "Oud",
   "Attar",
   "Men",
   "Women",
-  "Unisex",
+  "Perfumes",
   "Bakhoor",
   "Gift Sets",
   "Items",
@@ -61,10 +69,12 @@ export default function AdminProductsPage() {
     isAdmin,
     permissions,
     products,
+    settings,
     toggleProductActive,
     saveProduct,
     deleteProduct,
     uploadImage,
+    updateSettings,
     showToast,
   } = useAdminState();
 
@@ -90,6 +100,15 @@ export default function AdminProductsPage() {
   const [isFeatured, setIsFeatured] = useState(false);
   const [isNewArrival, setIsNewArrival] = useState(false);
   const [isSingleVariant, setIsSingleVariant] = useState(false);
+  const [showFreeDelivery, setShowFreeDelivery] = useState(false);
+  const [topNotes, setTopNotes] = useState<string[]>(["Saffron", "Bergamot"]);
+  const [topNotesDropdownOpen, setTopNotesDropdownOpen] = useState(false);
+  const [noteSearch, setNoteSearch] = useState("");
+  const [newDropdownNote, setNewDropdownNote] = useState("");
+  const [customNoteInput, setCustomNoteInput] = useState("");
+  const [savingNotesLib, setSavingNotesLib] = useState(false);
+  const [longevity, setLongevity] = useState("10-14 Hours");
+  const [sillage, setSillage] = useState("Strong");
   const [images, setImages] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [cropQueueFile, setCropQueueFile] = useState<File | null>(null);
@@ -109,6 +128,29 @@ export default function AdminProductsPage() {
       </div>
     );
   }
+
+  const categoryOptions = useMemo(() => {
+    const configured =
+      Array.isArray(settings?.categoryConfig) &&
+      settings.categoryConfig.length > 0
+        ? settings.categoryConfig
+            .slice()
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .map((c) => c.slug)
+        : FALLBACK_CATEGORIES;
+    const extras = products
+      .map((p) => p.category)
+      .filter((c) => c && !configured.includes(c));
+    return Array.from(new Set([...configured, ...extras]));
+  }, [settings?.categoryConfig, products]);
+
+  const topNoteLibrary = useMemo(() => {
+    const saved = Array.isArray(settings?.topNoteOptions)
+      ? settings.topNoteOptions
+      : [];
+    const base = saved.length > 0 ? saved : DEFAULT_TOP_NOTE_OPTIONS;
+    return Array.from(new Set(base.map((n) => n.trim()).filter(Boolean)));
+  }, [settings?.topNoteOptions]);
 
   const discoveryCount = products.filter((p) => Boolean(p.isDiscoverySet)).length;
 
@@ -130,8 +172,13 @@ export default function AdminProductsPage() {
     setKind(nextKind);
     const rand = Math.floor(100 + Math.random() * 899);
     if (nextKind === "PERFUME") {
-      setCategory("Men");
+      const perfumeCat =
+        categoryOptions.find((c) => /^perfumes?$/i.test(c)) ??
+        categoryOptions.find((c) => c === "Men") ??
+        "Perfumes";
+      setCategory(perfumeCat);
       setConcentration("Eau de Parfum");
+      setShowFreeDelivery(true);
       if (isNew) {
         setVariants([
           {
@@ -160,6 +207,7 @@ export default function AdminProductsPage() {
       setCategory("Attar");
       setConcentration("Concentrated Attar Oil");
       if (isNew) {
+        setShowFreeDelivery(false);
         setVariants([
           {
             id: `var-${Date.now()}-1`,
@@ -197,6 +245,7 @@ export default function AdminProductsPage() {
       setCategory("Items");
       setConcentration("Individual Item");
       if (isNew) {
+        setShowFreeDelivery(false);
         setVariants([
           {
             id: `var-${Date.now()}-1`,
@@ -229,11 +278,21 @@ export default function AdminProductsPage() {
     setIsFeatured(false);
     setIsNewArrival(true);
     setIsSingleVariant(false);
+    const defaultPerfumeCat =
+      categoryOptions.find((c) => /^perfumes?$/i.test(c)) ?? "Perfumes";
+    setShowFreeDelivery(true);
+    setTopNotes(["Saffron", "Bergamot"]);
+    setTopNotesDropdownOpen(false);
+    setNoteSearch("");
+    setNewDropdownNote("");
+    setCustomNoteInput("");
+    setLongevity("10-14 Hours");
+    setSillage("Strong");
     setImages([]);
     setImageUrlInput("");
     setDescription("");
     setKind("PERFUME");
-    setCategory("Oud");
+    setCategory(defaultPerfumeCat);
     setConcentration("Eau de Parfum");
     setVariants([
       {
@@ -262,6 +321,22 @@ export default function AdminProductsPage() {
     setIsFeatured(Boolean(p.isFeatured));
     setIsNewArrival(Boolean(p.isNewArrival));
     setIsSingleVariant(Boolean(p.isSingleVariant));
+    setShowFreeDelivery(
+      p.showFreeDelivery !== undefined
+        ? Boolean(p.showFreeDelivery)
+        : /^perfumes?$/i.test(p.category.trim())
+    );
+    setTopNotes(
+      Array.isArray(p.topNotes) && p.topNotes.length > 0
+        ? p.topNotes
+        : ["Saffron", "Bergamot"]
+    );
+    setTopNotesDropdownOpen(false);
+    setNoteSearch("");
+    setNewDropdownNote("");
+    setCustomNoteInput("");
+    setLongevity(p.longevity || "10-14 Hours");
+    setSillage(p.sillage || "Strong");
     setImages(Array.isArray(p.images) ? p.images.filter(Boolean) : []);
     setImageUrlInput("");
     setDescription(p.description);
@@ -308,6 +383,77 @@ export default function AdminProductsPage() {
       [next[idx], next[target]] = [next[target], next[idx]];
       return next;
     });
+  };
+
+  const toggleTopNote = (note: string) => {
+    setTopNotes((prev) =>
+      prev.some((n) => n.toLowerCase() === note.toLowerCase())
+        ? prev.filter((n) => n.toLowerCase() !== note.toLowerCase())
+        : [...prev, note]
+    );
+  };
+
+  const handleAddNoteToDropdownLibrary = async () => {
+    const clean = newDropdownNote.trim();
+    if (!clean) return;
+    const exists = topNoteLibrary.some(
+      (n) => n.toLowerCase() === clean.toLowerCase()
+    );
+    const nextLibrary = exists ? topNoteLibrary : [...topNoteLibrary, clean];
+    setSavingNotesLib(true);
+    try {
+      if (!exists) {
+        await updateSettings({ topNoteOptions: nextLibrary });
+      }
+      setTopNotes((prev) =>
+        prev.some((n) => n.toLowerCase() === clean.toLowerCase())
+          ? prev
+          : [...prev, clean]
+      );
+      setNewDropdownNote("");
+      showToast(`"${clean}" saved to Top Notes dropdown.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save note");
+    } finally {
+      setSavingNotesLib(false);
+    }
+  };
+
+  const handleDeleteNoteFromDropdown = async (note: string) => {
+    const nextLibrary = topNoteLibrary.filter(
+      (n) => n.toLowerCase() !== note.toLowerCase()
+    );
+    if (nextLibrary.length === 0) {
+      showToast("Keep at least one note option in the dropdown.");
+      return;
+    }
+    setSavingNotesLib(true);
+    try {
+      await updateSettings({ topNoteOptions: nextLibrary });
+      showToast(`Removed "${note}" from dropdown options.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not delete note");
+    } finally {
+      setSavingNotesLib(false);
+    }
+  };
+
+  const handleAddCustomWrittenNote = () => {
+    const pieces = customNoteInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (pieces.length === 0) return;
+    setTopNotes((prev) => {
+      const merged = [...prev];
+      for (const piece of pieces) {
+        if (!merged.some((n) => n.toLowerCase() === piece.toLowerCase())) {
+          merged.push(piece);
+        }
+      }
+      return merged;
+    });
+    setCustomNoteInput("");
   };
 
   const addVariantRow = () => {
@@ -390,16 +536,20 @@ export default function AdminProductsPage() {
         description.trim() || "Handcrafted luxury fragrance from AMIN Perfumes.",
       story: existing?.story ?? "",
       images: images.map((u) => u.trim()).filter(Boolean),
-      topNotes: existing?.topNotes ?? ["Saffron", "Bergamot"],
+      topNotes:
+        topNotes.length > 0
+          ? topNotes
+          : ["Saffron", "Bergamot"],
       heartNotes: existing?.heartNotes ?? ["Aged Oud", "Taif Rose"],
       baseNotes: existing?.baseNotes ?? ["Amber", "Sandalwood"],
-      longevity: existing?.longevity ?? "10-14 Hours",
-      sillage: existing?.sillage ?? "Strong",
+      longevity: longevity.trim() || "10-14 Hours",
+      sillage: sillage.trim() || "Strong",
       isActive: existing?.isActive ?? true,
       isFeatured,
       isNewArrival,
       isSingleVariant,
       isDiscoverySet: Boolean(existing?.isDiscoverySet),
+      showFreeDelivery,
       variants: cleanedVariants,
     };
 
@@ -464,7 +614,7 @@ export default function AdminProductsPage() {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {["ALL", ...ALL_CATEGORIES].map((cat) => (
+          {["ALL", ...categoryOptions].map((cat) => (
             <button
               key={cat}
               type="button"
@@ -508,6 +658,11 @@ export default function AdminProductsPage() {
                     <p className="text-[11px] text-neutral-500">
                       {p.category} • {p.concentration} • {totalStock} units
                     </p>
+                    {p.showFreeDelivery && (
+                      <span className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                        <Truck className="h-3 w-3" /> Free Delivery
+                      </span>
+                    )}
                   </div>
                 </div>
                 <button
@@ -716,12 +871,16 @@ export default function AdminProductsPage() {
                   </label>
                   <select
                     value={category}
-                    onChange={(e) =>
-                      setCategory(e.target.value as GenderCategory)
-                    }
+                    onChange={(e) => {
+                      const nextCat = e.target.value as GenderCategory;
+                      setCategory(nextCat);
+                      if (isNew) {
+                        setShowFreeDelivery(/^perfumes?$/i.test(nextCat.trim()));
+                      }
+                    }}
                     className="mt-1 w-full border border-[#E8E2D7] px-3 py-2 text-sm"
                   >
-                    {ALL_CATEGORIES.map((c) => (
+                    {categoryOptions.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
@@ -834,6 +993,16 @@ export default function AdminProductsPage() {
                   />
                   Single Volume Display Only (No multi-ML switcher)
                 </label>
+                <label className="inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-emerald-900">
+                  <input
+                    type="checkbox"
+                    checked={showFreeDelivery}
+                    onChange={(e) => setShowFreeDelivery(e.target.checked)}
+                    className="h-4 w-4 accent-emerald-700"
+                  />
+                  <Truck className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>Show &ldquo;Free Delivery Across India&rdquo;</span>
+                </label>
               </div>
 
               <div>
@@ -937,6 +1106,231 @@ export default function AdminProductsPage() {
                   onChange={(e) => setDescription(e.target.value)}
                   className="mt-1 w-full border border-[#E8E2D7] p-2.5 text-sm"
                 />
+              </div>
+
+              {/* Fragrance Notes & Performance (Top Notes Dropdown + Custom + Longevity + Sillage) */}
+              <div className="space-y-3 rounded-lg border border-[#E8E2D7] bg-[#FAF8F4] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-semibold uppercase tracking-wider text-neutral-700">
+                    Fragrance Notes &amp; Performance (Shown Below Buy Now)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setTopNotesDropdownOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded border border-[#B88933] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#141414] hover:bg-[#FBF7EE]"
+                  >
+                    Select Top Notes ({topNotes.length})
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        topNotesDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Selected Top Notes Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {topNotes.length === 0 ? (
+                    <span className="text-[11px] text-neutral-500">
+                      No top notes selected yet — choose from dropdown or add custom note below.
+                    </span>
+                  ) : (
+                    topNotes.map((note) => (
+                      <span
+                        key={note}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#D6B166] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#141414]"
+                      >
+                        {note}
+                        <button
+                          type="button"
+                          onClick={() => toggleTopNote(note)}
+                          className="text-neutral-400 hover:text-red-600"
+                          title="Remove note from product"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+
+                {/* Expandable Top Notes Multi-Select & Library CRUD Dropdown */}
+                {topNotesDropdownOpen && (
+                  <div className="space-y-2.5 rounded-lg border border-[#E8E2D7] bg-white p-3 shadow-sm">
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={noteSearch}
+                        onChange={(e) => setNoteSearch(e.target.value)}
+                        placeholder="Search top notes (e.g. Saffron, Bergamot, Rose)..."
+                        className="flex-1 rounded border border-[#E8E2D7] px-2.5 py-1.5 text-xs focus:border-[#B88933] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setTopNotesDropdownOpen(false)}
+                        className="rounded border border-[#E8E2D7] px-2.5 py-1.5 text-[11px] font-semibold"
+                      >
+                        Done
+                      </button>
+                    </div>
+
+                    <div className="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1 pr-1">
+                      {topNoteLibrary
+                        .filter((n) =>
+                          n.toLowerCase().includes(noteSearch.trim().toLowerCase())
+                        )
+                        .map((noteOpt) => {
+                          const selected = topNotes.some(
+                            (n) => n.toLowerCase() === noteOpt.toLowerCase()
+                          );
+                          return (
+                            <div
+                              key={noteOpt}
+                              className={`flex items-center justify-between rounded border px-2 py-1 text-[11px] ${
+                                selected
+                                  ? "border-[#B88933] bg-[#FBF7EE]"
+                                  : "border-[#F0EBE1] bg-white hover:bg-[#FAF8F4]"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => toggleTopNote(noteOpt)}
+                                className="flex flex-1 items-center gap-1.5 text-left font-medium text-[#141414]"
+                              >
+                                <span
+                                  className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
+                                    selected
+                                      ? "border-[#0E0E10] bg-[#0E0E10] text-[#D6B166]"
+                                      : "border-neutral-300"
+                                  }`}
+                                >
+                                  {selected && <Check className="h-2.5 w-2.5" />}
+                                </span>
+                                <span className="truncate">{noteOpt}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingNotesLib}
+                                onClick={() =>
+                                  void handleDeleteNoteFromDropdown(noteOpt)
+                                }
+                                title="Delete note from dropdown library"
+                                className="ml-1 rounded p-0.5 text-neutral-400 hover:bg-red-50 hover:text-red-600"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                    </div>
+
+                    {/* Add reusable note directly into dropdown list */}
+                    <div className="flex gap-2 border-t border-[#F0EBE1] pt-2">
+                      <input
+                        value={newDropdownNote}
+                        onChange={(e) => setNewDropdownNote(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleAddNoteToDropdownLibrary();
+                          }
+                        }}
+                        placeholder="Add permanent note to dropdown library..."
+                        className="flex-1 rounded border border-[#E8E2D7] px-2.5 py-1.5 text-xs focus:border-[#B88933] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingNotesLib || !newDropdownNote.trim()}
+                        onClick={() => void handleAddNoteToDropdownLibrary()}
+                        className="rounded bg-[#0E0E10] px-3 py-1.5 text-[11px] font-semibold text-[#D6B166] hover:bg-[#B88933] hover:text-white disabled:opacity-40"
+                      >
+                        + Save to Dropdown
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Custom Written Note Input (Product-specific) */}
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    value={customNoteInput}
+                    onChange={(e) => setCustomNoteInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomWrittenNote();
+                      }
+                    }}
+                    placeholder="Write custom note(s) for this product (comma-separated)..."
+                    className="min-w-48 flex-1 rounded border border-[#E8E2D7] bg-white px-2.5 py-1.5 text-xs focus:border-[#B88933] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={!customNoteInput.trim()}
+                    onClick={handleAddCustomWrittenNote}
+                    className="rounded border border-[#B88933] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#8A641B] hover:bg-[#FBF7EE] disabled:opacity-40"
+                  >
+                    + Add Custom Note
+                  </button>
+                </div>
+
+                {/* Editable Longevity & Sillage */}
+                <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-neutral-600">
+                      Longevity
+                    </label>
+                    <input
+                      value={longevity}
+                      onChange={(e) => setLongevity(e.target.value)}
+                      placeholder="e.g. 10-14 Hours"
+                      className="mt-1 w-full rounded border border-[#E8E2D7] bg-white px-2.5 py-1.5 text-xs font-medium"
+                    />
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {LONGEVITY_OPTIONS.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setLongevity(opt)}
+                          className={`rounded px-1.5 py-0.5 text-[10px] ${
+                            longevity === opt
+                              ? "bg-[#0E0E10] text-[#D6B166]"
+                              : "border border-[#E8E2D7] bg-white text-neutral-600"
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-neutral-600">
+                      Sillage
+                    </label>
+                    <input
+                      value={sillage}
+                      onChange={(e) => setSillage(e.target.value)}
+                      placeholder="e.g. Strong"
+                      className="mt-1 w-full rounded border border-[#E8E2D7] bg-white px-2.5 py-1.5 text-xs font-medium"
+                    />
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {SILLAGE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setSillage(opt)}
+                          className={`rounded px-1.5 py-0.5 text-[10px] ${
+                            sillage === opt
+                              ? "bg-[#0E0E10] text-[#D6B166]"
+                              : "border border-[#E8E2D7] bg-white text-neutral-600"
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Variants & Pricing Section */}

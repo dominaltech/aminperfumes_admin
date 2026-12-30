@@ -64,6 +64,7 @@ export async function PATCH(
     isNewArrival?: boolean;
     isSingleVariant?: boolean;
     isDiscoverySet?: boolean;
+    showFreeDelivery?: boolean;
     variants: Array<{
       id?: string;
       mlSize: string;
@@ -217,6 +218,15 @@ export async function PATCH(
         body.isDiscoverySet !== undefined
           ? Boolean(body.isDiscoverySet)
           : Boolean(existing.isDiscoverySet),
+      showFreeDelivery:
+        body.showFreeDelivery !== undefined
+          ? Boolean(body.showFreeDelivery)
+          : existing.showFreeDelivery !== undefined &&
+              existing.showFreeDelivery !== null
+            ? Boolean(existing.showFreeDelivery)
+            : String(body.category ?? existing.category ?? "")
+                .trim()
+                .toLowerCase() === "perfumes",
     })
     .eq("id", id)
     .select("*, variants:Variant(*)")
@@ -253,6 +263,10 @@ export async function PATCH(
       : [],
     isSingleVariant: Boolean(updated.isSingleVariant),
     isDiscoverySet: Boolean(updated.isDiscoverySet),
+    showFreeDelivery:
+      updated.showFreeDelivery !== undefined && updated.showFreeDelivery !== null
+        ? Boolean(updated.showFreeDelivery)
+        : String(updated.category ?? "").trim().toLowerCase() === "perfumes",
   });
 }
 

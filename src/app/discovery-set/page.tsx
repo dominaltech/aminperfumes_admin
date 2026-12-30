@@ -285,6 +285,7 @@ export default function AdminDiscoverySetPage() {
       isNewArrival: existing?.isNewArrival ?? false,
       isSingleVariant: true,
       isDiscoverySet: true,
+      showFreeDelivery: Boolean(existing?.showFreeDelivery),
       variants: nextVariants,
     };
 

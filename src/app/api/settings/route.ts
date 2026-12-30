@@ -15,6 +15,7 @@ import {
   normalizeCategoryConfig,
   normalizeCdnUrl,
 } from "@/lib/server/cdn";
+import { DEFAULT_TOP_NOTE_OPTIONS } from "@/lib/fragrance-options";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +110,16 @@ function serializeSettings(
         ? ("PERCENT" as const)
         : ("FLAT" as const),
     discoveryRewardValue: Math.max(0, Number(row.discoveryRewardValue ?? 499)),
+    topNoteOptions:
+      Array.isArray(row.topNoteOptions) && row.topNoteOptions.length > 0
+        ? Array.from(
+            new Set(
+              (row.topNoteOptions as unknown[])
+                .map((n) => String(n ?? "").trim())
+                .filter(Boolean)
+            )
+          )
+        : DEFAULT_TOP_NOTE_OPTIONS,
     ...(effectivePermissions !== undefined ? { effectivePermissions } : {}),
   };
 }
@@ -347,6 +358,18 @@ export async function PATCH(req: NextRequest) {
       0,
       Math.round(Number(body.discoveryRewardValue) || 0)
     );
+  }
+  if (body.topNoteOptions !== undefined && Array.isArray(body.topNoteOptions)) {
+    const cleanedNotes = Array.from(
+      new Set(
+        body.topNoteOptions
+          .map((n) => String(n ?? "").trim())
+          .filter(Boolean)
+      )
+    );
+    if (cleanedNotes.length > 0) {
+      storefrontMediaPatch.topNoteOptions = cleanedNotes;
+    }
   }
 
   const baseUpdate = {

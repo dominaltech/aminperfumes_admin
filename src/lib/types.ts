@@ -1,13 +1,4 @@
-export type GenderCategory =
-  | "Men"
-  | "Women"
-  | "Unisex"
-  | "Attar"
-  | "Oud"
-  | "Bakhoor"
-  | "Gift Sets"
-  | "Items"
-  | "Accessories";
+export type GenderCategory = string;
 
 export type ScentFamily =
   | "Oud & Woody"
@@ -103,6 +94,7 @@ export interface Product {
   isNewArrival: boolean;
   isSingleVariant?: boolean;
   isDiscoverySet?: boolean;
+  showFreeDelivery?: boolean;
   variants: ProductVariant[];
 }
 
@@ -332,6 +324,7 @@ export interface ShopSettings {
   discoveryRewardEnabled?: boolean;
   discoveryRewardType?: "FLAT" | "PERCENT";
   discoveryRewardValue?: number;
+  topNoteOptions?: string[];
 }
 
 export interface AnalyticsSummary {

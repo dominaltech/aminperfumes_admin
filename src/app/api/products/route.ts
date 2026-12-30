@@ -45,6 +45,10 @@ function serializeProduct(
     isNewArrival: p.isNewArrival,
     isSingleVariant: Boolean(p.isSingleVariant),
     isDiscoverySet: Boolean(p.isDiscoverySet),
+    showFreeDelivery:
+      p.showFreeDelivery !== undefined && p.showFreeDelivery !== null
+        ? Boolean(p.showFreeDelivery)
+        : String(p.category ?? "").trim().toLowerCase() === "perfumes",
     variants: variants.map((v) => ({
       id: v.id,
       productId: v.productId,
@@ -146,6 +150,7 @@ export async function POST(req: NextRequest) {
     isNewArrival?: boolean;
     isSingleVariant?: boolean;
     isDiscoverySet?: boolean;
+    showFreeDelivery?: boolean;
     variants: Array<{
       mlSize: string;
       price?: number;
@@ -189,6 +194,10 @@ export async function POST(req: NextRequest) {
       ...baseInsert,
       isSingleVariant: Boolean(body.isSingleVariant),
       isDiscoverySet: Boolean(body.isDiscoverySet),
+      showFreeDelivery:
+        body.showFreeDelivery !== undefined
+          ? Boolean(body.showFreeDelivery)
+          : String(body.category ?? "").trim().toLowerCase() === "perfumes",
     })
     .select("*")
     .single();
