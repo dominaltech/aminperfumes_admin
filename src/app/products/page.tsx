@@ -110,7 +110,10 @@ export default function AdminProductsPage() {
     );
   }
 
+  const discoveryCount = products.filter((p) => Boolean(p.isDiscoverySet)).length;
+
   const filtered = products.filter((p) => {
+    if (p.isDiscoverySet) return false;
     if (catFilter !== "ALL" && p.category !== catFilter) return false;
     if (
       query.trim() &&
@@ -396,6 +399,7 @@ export default function AdminProductsPage() {
       isFeatured,
       isNewArrival,
       isSingleVariant,
+      isDiscoverySet: Boolean(existing?.isDiscoverySet),
       variants: cleanedVariants,
     };
 
@@ -422,13 +426,21 @@ export default function AdminProductsPage() {
           </p>
         </div>
         {showPrices && (
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0E0E10] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#D6B166] hover:bg-[#B88933] hover:text-white"
-          >
-            <Plus className="h-4 w-4" /> Add New Perfume / Item
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/discovery-set"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#B88933]/40 bg-[#FAF8F4] px-3.5 py-2.5 text-xs font-semibold text-[#8A641B] hover:border-[#B88933] hover:bg-[#F5EFE3]"
+            >
+              Discovery Set{discoveryCount > 0 ? ` (${discoveryCount})` : ""}
+            </a>
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#0E0E10] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#D6B166] hover:bg-[#B88933] hover:text-white"
+            >
+              <Plus className="h-4 w-4" /> Add New Perfume / Item
+            </button>
+          </div>
         )}
       </div>
 

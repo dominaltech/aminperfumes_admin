@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { BellRing, Download, Lock, Save, Send, ShieldCheck } from "lucide-react";
-import { DeliveryChargesCard } from "@/components/DeliveryChargesCard";
 import { ShipprimeSettingsCard } from "@/components/ShipprimeSettingsCard";
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { formatINR } from "@/lib/format";
@@ -191,7 +190,6 @@ export default function AdminSettingsPage() {
   if (!isAdmin) {
     return (
       <div className="space-y-6">
-        <DeliveryChargesCard />
         <ShipprimeSettingsCard />
         {DeviceSetupCard}
         <div className="rounded-xl border border-[#E8E2D7] bg-white p-8 text-center text-xs">
@@ -211,7 +209,6 @@ export default function AdminSettingsPage() {
   if (!form) {
     return (
       <div className="space-y-6">
-        <DeliveryChargesCard />
         <ShipprimeSettingsCard />
         {DeviceSetupCard}
         <p className="text-xs text-neutral-500">Loading shop settings...</p>
@@ -250,12 +247,10 @@ export default function AdminSettingsPage() {
           Shop Settings &amp; Manager Permission Toggles
         </h1>
         <p className="text-xs text-neutral-500">
-          Synced live across Storefront checkout fees, counter receipts, and
-          Manager access controls.
+          Synced live across Storefront checkout, counter receipts, and Manager
+          access controls.
         </p>
       </div>
-
-      <DeliveryChargesCard />
 
       <ShipprimeSettingsCard />
 

@@ -63,6 +63,7 @@ export async function PATCH(
     isFeatured?: boolean;
     isNewArrival?: boolean;
     isSingleVariant?: boolean;
+    isDiscoverySet?: boolean;
     variants: Array<{
       id?: string;
       mlSize: string;
@@ -212,6 +213,10 @@ export async function PATCH(
         body.isSingleVariant !== undefined
           ? Boolean(body.isSingleVariant)
           : Boolean(existing.isSingleVariant),
+      isDiscoverySet:
+        body.isDiscoverySet !== undefined
+          ? Boolean(body.isDiscoverySet)
+          : Boolean(existing.isDiscoverySet),
     })
     .eq("id", id)
     .select("*, variants:Variant(*)")
@@ -247,6 +252,7 @@ export async function PATCH(
       ? (updated.images as string[]).map((img) => normalizeCdnUrl(img)).filter(Boolean)
       : [],
     isSingleVariant: Boolean(updated.isSingleVariant),
+    isDiscoverySet: Boolean(updated.isDiscoverySet),
   });
 }
 

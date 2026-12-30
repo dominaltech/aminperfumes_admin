@@ -102,6 +102,7 @@ export interface Product {
   isFeatured: boolean;
   isNewArrival: boolean;
   isSingleVariant?: boolean;
+  isDiscoverySet?: boolean;
   variants: ProductVariant[];
 }
 
@@ -328,6 +329,9 @@ export interface ShopSettings {
   promoVideoTitle?: string;
   promoVideoSubtitle?: string;
   promoVideoLink?: string;
+  discoveryRewardEnabled?: boolean;
+  discoveryRewardType?: "FLAT" | "PERCENT";
+  discoveryRewardValue?: number;
 }
 
 export interface AnalyticsSummary {

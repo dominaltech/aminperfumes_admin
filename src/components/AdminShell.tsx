@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  Gift,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -46,6 +47,12 @@ const ADMIN_NAV: NavItem[] = [
     label: "Products",
     href: "/products",
     icon: Package,
+    permKey: "canManageProducts",
+  },
+  {
+    label: "Discovery Set",
+    href: "/discovery-set",
+    icon: Gift,
     permKey: "canManageProducts",
   },
   {

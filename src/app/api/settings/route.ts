@@ -100,6 +100,15 @@ function serializeSettings(
     promoVideoTitle: String(row.promoVideoTitle ?? ""),
     promoVideoSubtitle: String(row.promoVideoSubtitle ?? ""),
     promoVideoLink: String(row.promoVideoLink ?? "/products"),
+    discoveryRewardEnabled:
+      typeof row.discoveryRewardEnabled === "boolean"
+        ? row.discoveryRewardEnabled
+        : true,
+    discoveryRewardType:
+      String(row.discoveryRewardType ?? "FLAT").toUpperCase() === "PERCENT"
+        ? ("PERCENT" as const)
+        : ("FLAT" as const),
+    discoveryRewardValue: Math.max(0, Number(row.discoveryRewardValue ?? 499)),
     ...(effectivePermissions !== undefined ? { effectivePermissions } : {}),
   };
 }
@@ -321,6 +330,23 @@ export async function PATCH(req: NextRequest) {
   if (body.promoVideoLink !== undefined) {
     storefrontMediaPatch.promoVideoLink =
       String(body.promoVideoLink ?? "/products").trim() || "/products";
+  }
+  if (body.discoveryRewardEnabled !== undefined) {
+    storefrontMediaPatch.discoveryRewardEnabled = Boolean(
+      body.discoveryRewardEnabled
+    );
+  }
+  if (body.discoveryRewardType !== undefined) {
+    storefrontMediaPatch.discoveryRewardType =
+      String(body.discoveryRewardType).toUpperCase() === "PERCENT"
+        ? "PERCENT"
+        : "FLAT";
+  }
+  if (body.discoveryRewardValue !== undefined) {
+    storefrontMediaPatch.discoveryRewardValue = Math.max(
+      0,
+      Math.round(Number(body.discoveryRewardValue) || 0)
+    );
   }
 
   const baseUpdate = {

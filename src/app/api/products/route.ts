@@ -44,6 +44,7 @@ function serializeProduct(
     isFeatured: p.isFeatured,
     isNewArrival: p.isNewArrival,
     isSingleVariant: Boolean(p.isSingleVariant),
+    isDiscoverySet: Boolean(p.isDiscoverySet),
     variants: variants.map((v) => ({
       id: v.id,
       productId: v.productId,
@@ -144,6 +145,7 @@ export async function POST(req: NextRequest) {
     isFeatured?: boolean;
     isNewArrival?: boolean;
     isSingleVariant?: boolean;
+    isDiscoverySet?: boolean;
     variants: Array<{
       mlSize: string;
       price?: number;
@@ -186,6 +188,7 @@ export async function POST(req: NextRequest) {
     .insert({
       ...baseInsert,
       isSingleVariant: Boolean(body.isSingleVariant),
+      isDiscoverySet: Boolean(body.isDiscoverySet),
     })
     .select("*")
     .single();

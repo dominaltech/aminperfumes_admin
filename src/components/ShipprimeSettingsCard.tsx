@@ -255,30 +255,7 @@ export function ShipprimeSettingsCard() {
       )}
 
       {/* Automation Toggles */}
-      <div className="grid gap-3 md:grid-cols-3">
-        <label className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-[#E8E2D7] p-3.5 hover:border-[#C5A059]">
-          <div>
-            <p className="text-sm font-semibold text-[#121212]">
-              Live Courier Rates at Checkout
-            </p>
-            <p className="mt-0.5 text-[11px] text-neutral-500">
-              Calculates exact ShipPrime delivery charge by customer pincode &amp;
-              parcel weight.
-            </p>
-          </div>
-          <input
-            type="checkbox"
-            checked={form.shipprimeLiveRatesEnabled}
-            onChange={(e) =>
-              setDraft((p) => ({
-                ...p,
-                shipprimeLiveRatesEnabled: e.target.checked,
-              }))
-            }
-            className="mt-1 h-4 w-4 accent-[#C5A059]"
-          />
-        </label>
-
+      <div className="grid gap-3 md:grid-cols-2">
         <label className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-[#E8E2D7] p-3.5 hover:border-[#C5A059]">
           <div>
             <p className="text-sm font-semibold text-[#121212]">
