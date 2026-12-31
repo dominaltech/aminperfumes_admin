@@ -285,7 +285,12 @@ export default function AdminCategoriesPage() {
     setCropFile(null);
     setUploading(true);
     try {
-      const url = await uploadImage(croppedFile);
+      const savedImg = !isNew
+        ? categories.find((c) => c.slug === oldSlug)?.imageUrl
+        : undefined;
+      const draftToReplace =
+        imageUrl && imageUrl !== savedImg ? imageUrl : undefined;
+      const url = await uploadImage(croppedFile, draftToReplace);
       setImageUrl(url);
       showToast("Category image uploaded.");
     } catch (err) {

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthStaff } from "@/lib/server/auth";
+import { requireActiveStaff } from "@/lib/server/auth";
 import { checkStaffPermission, paiseToRupees } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const auth = getAuthStaff(req);
+  const auth = await requireActiveStaff(req);
   if (!auth) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     .from("Bill")
     .select("*, createdBy:User(name), items:BillItem(*)")
     .order("createdAt", { ascending: false })
-    .limit(250);
+    .limit(1000);
 
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 500 });

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthStaff } from "@/lib/server/auth";
+import { requireActiveStaff } from "@/lib/server/auth";
 import { checkStaffPermission, logAudit } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export async function POST(req: NextRequest) {
-  const auth = getAuthStaff(req);
+  const auth = await requireActiveStaff(req);
   if (!auth) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
@@ -21,10 +21,19 @@ export async function POST(req: NextRequest) {
     note?: string;
   };
 
+  const cleanVariantId = String(body.variantId ?? "").trim();
+  const numericDelta = Math.trunc(Number(body.delta));
+  if (!cleanVariantId || !Number.isFinite(Number(body.delta)) || numericDelta === 0) {
+    return NextResponse.json(
+      { message: "Valid variantId and non-zero stock delta required" },
+      { status: 400 }
+    );
+  }
+
   const sb = getSupabaseAdmin();
   const { data, error } = await sb.rpc("adjust_stock_tx", {
-    p_variant_id: body.variantId,
-    p_delta: Number(body.delta),
+    p_variant_id: cleanVariantId,
+    p_delta: numericDelta,
     p_reason: body.reason || "MANUAL_ADJUST",
     p_ref_id: (body.refId || `ADJ-${Date.now().toString().slice(-5)}`).trim(),
     p_user_id: auth.sub,

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthStaff } from "@/lib/server/auth";
+import { requireActiveStaff } from "@/lib/server/auth";
 import { checkStaffPermission, paiseToRupees } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const auth = getAuthStaff(req);
+  const auth = await requireActiveStaff(req);
   if (!auth) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
@@ -74,10 +74,16 @@ export async function GET(req: NextRequest) {
     online: number;
     offline: number;
   }> = [];
+  const istDateFmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
   const now = new Date();
   for (let offset = 6; offset >= 0; offset--) {
     const d = new Date(now.getTime() - offset * 86400000);
-    const key = d.toISOString().slice(0, 10);
+    const key = istDateFmt.format(d);
     const day =
       offset === 0
         ? "Today"
@@ -89,12 +95,12 @@ export async function GET(req: NextRequest) {
   }
   const dayMap = new Map(dayLabels.map((d) => [d.key, d]));
   for (const o of orders) {
-    const k = String(o.createdAt).slice(0, 10);
+    const k = istDateFmt.format(new Date(String(o.createdAt)));
     const bucket = dayMap.get(k);
     if (bucket) bucket.online += paiseToRupees(o.totalPaise);
   }
   for (const b of bills) {
-    const k = String(b.createdAt).slice(0, 10);
+    const k = istDateFmt.format(new Date(String(b.createdAt)));
     const bucket = dayMap.get(k);
     if (bucket) bucket.offline += paiseToRupees(b.totalPaise);
   }

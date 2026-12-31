@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthStaff } from "@/lib/server/auth";
+import { requireActiveStaff } from "@/lib/server/auth";
 import { checkStaffPermission, paiseToRupees } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const auth = getAuthStaff(req);
+  const auth = await requireActiveStaff(req);
   if (!auth) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
     )
     .order("createdAt", { ascending: false })
-    .limit(250);
+    .limit(1000);
 
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 500 });
@@ -58,6 +58,9 @@ export async function GET(req: NextRequest) {
         })),
         subtotal: showPrices ? paiseToRupees(o.subtotalPaise) : null,
         discount: showPrices ? paiseToRupees(o.discountPaise) : null,
+        discoveryDiscount: showPrices
+          ? paiseToRupees(Number(o.discoveryDiscountPaise ?? 0))
+          : null,
         couponCode: o.couponCode ?? undefined,
         deliveryCharge: showPrices ? paiseToRupees(o.deliveryPaise) : null,
         total: showPrices ? paiseToRupees(o.totalPaise) : null,

@@ -69,12 +69,12 @@ export async function POST(req: NextRequest) {
   if (
     !body.name?.trim() ||
     !derivedUsername ||
-    !cleanPhone ||
+    !/^[6-9]\d{9}$/.test(cleanPhone) ||
     !body.password ||
     body.password.length < 6
   ) {
     return NextResponse.json(
-      { message: "Name, 10-digit mobile number, and password (6+ chars) required" },
+      { message: "Name, valid 10-digit mobile number, and password (6+ chars) required" },
       { status: 400 }
     );
   }

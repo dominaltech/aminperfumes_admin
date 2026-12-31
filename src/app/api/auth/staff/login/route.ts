@@ -23,12 +23,19 @@ export async function POST(req: NextRequest) {
     }
 
     const sb = getSupabaseAdmin();
-    const ident = identifier.trim();
-    const { data: user } = await sb
-      .from("User")
-      .select("*")
-      .or(`username.eq.${ident},phone.eq.${ident}`)
-      .maybeSingle();
+    const rawIdent = identifier.trim();
+    const cleanDigits = rawIdent.replace(/\D/g, "");
+    const phoneDigits =
+      cleanDigits.length >= 10 && !/[a-zA-Z]/.test(rawIdent)
+        ? cleanDigits.slice(-10)
+        : "";
+    const { data: user } = phoneDigits
+      ? await sb.from("User").select("*").eq("phone", phoneDigits).maybeSingle()
+      : await sb
+          .from("User")
+          .select("*")
+          .eq("username", rawIdent.toLowerCase())
+          .maybeSingle();
 
     if (!user || !user.isActive) {
       return NextResponse.json({ message: GENERIC_ERROR }, { status: 401 });
@@ -47,7 +54,13 @@ export async function POST(req: NextRequest) {
       user.lockedUntil &&
       new Date(user.lockedUntil).getTime() > Date.now()
     ) {
-      return NextResponse.json({ message: GENERIC_ERROR }, { status: 401 });
+      return NextResponse.json(
+        {
+          message:
+            "Account temporarily locked after repeated wrong attempts. Try again in 15 minutes.",
+        },
+        { status: 423 }
+      );
     }
 
     const stored = String(user.passwordHash || "");

@@ -186,7 +186,7 @@ interface AdminStateContextValue {
   }) => Promise<void>;
   resetStaffPassword: (staffId: string, password: string) => Promise<void>;
   updateSettings: (next: Partial<ShopSettings>) => Promise<void>;
-  uploadImage: (file: File) => Promise<string>;
+  uploadImage: (file: File, replaceDraftUrl?: string) => Promise<string>;
   uploadVideo: (
     file: File,
     opts?: {
@@ -672,6 +672,9 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       isActive: product.isActive,
       isFeatured: product.isFeatured,
       isNewArrival: product.isNewArrival,
+      isSingleVariant: Boolean(product.isSingleVariant),
+      isDiscoverySet: Boolean(product.isDiscoverySet),
+      showFreeDelivery: Boolean(product.showFreeDelivery),
       variants: product.variants.map((v) => ({
         id: isNew || v.id.startsWith("var-") ? undefined : v.id,
         mlSize: v.mlSize,
@@ -962,14 +965,21 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
     showToast("Settings & Manager permissions saved.");
   };
 
-  const uploadImage = async (file: File) => {
-    const optimized = await compressImageToWebP(file, {
-      maxWidth: 1200,
-      maxHeight: 1200,
-      quality: 0.82,
-    });
+  const uploadImage = async (file: File, replaceDraftUrl?: string) => {
+    const alreadyCompressedWebp =
+      file.type === "image/webp" && file.size > 0 && file.size <= 350 * 1024;
+    const optimized = alreadyCompressedWebp
+      ? file
+      : await compressImageToWebP(file, {
+          maxWidth: 1200,
+          maxHeight: 1200,
+          quality: 0.82,
+        });
     const fd = new FormData();
     fd.append("file", optimized);
+    if (replaceDraftUrl && replaceDraftUrl.trim()) {
+      fd.append("replaceDraftUrl", replaceDraftUrl.trim());
+    }
     const res = await apiFetch<{ url: string }>("/storage/upload", {
       method: "POST",
       body: fd,

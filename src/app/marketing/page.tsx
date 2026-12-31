@@ -110,6 +110,7 @@ export default function AdminMarketingPage() {
   const [bSubtitle, setBSubtitle] = useState("");
   const [bLink, setBLink] = useState("/products");
   const [bImage, setBImage] = useState("/images/hero-oud.jpg");
+  const [bTheme, setBTheme] = useState<"dark" | "light">("dark");
   const [bPosition, setBPosition] = useState<"HERO" | "MID_PROMO">("HERO");
 
   const [couponModal, setCouponModal] = useState(false);
@@ -148,6 +149,7 @@ export default function AdminMarketingPage() {
     setBSubtitle("");
     setBLink("/products");
     setBImage("/images/hero-oud.jpg");
+    setBTheme("dark");
     setBPosition("HERO");
     setBannerModal(true);
   };
@@ -159,6 +161,7 @@ export default function AdminMarketingPage() {
     setBSubtitle(b.subtitle);
     setBLink(b.link);
     setBImage(b.image);
+    setBTheme(b.theme === "light" ? "light" : "dark");
     setBPosition(b.position === "MID_PROMO" ? "MID_PROMO" : "HERO");
     setBannerModal(true);
   };
@@ -175,7 +178,7 @@ export default function AdminMarketingPage() {
         ctaLabel: "Shop Now",
         link: bLink,
         image: bImage,
-        theme: "dark",
+        theme: bTheme,
         position: bPosition,
         startDate: "2026-01-01",
         endDate: "2028-12-31",
@@ -264,7 +267,18 @@ export default function AdminMarketingPage() {
     setCropState(null);
     if (target === undefined) return;
     try {
-      const url = await uploadImage(croppedFile);
+      let draftToReplace: string | undefined;
+      if (target === "BANNER") {
+        const savedImg = editingBannerId
+          ? banners.find((b) => b.id === editingBannerId)?.image
+          : undefined;
+        if (bImage && bImage !== savedImg) draftToReplace = bImage;
+      } else if (typeof target === "number") {
+        const savedCatImg = settings?.categoryConfig?.[target]?.imageUrl;
+        const curCatImg = catList[target]?.imageUrl;
+        if (curCatImg && curCatImg !== savedCatImg) draftToReplace = curCatImg;
+      }
+      const url = await uploadImage(croppedFile, draftToReplace);
       if (target === "BANNER") {
         setBImage(url);
         showToast("Banner image cropped & uploaded.");
@@ -291,7 +305,24 @@ export default function AdminMarketingPage() {
     });
   };
 
-  const handleSaveCategoryAndVideo = async () => {
+  const handleSaveVideoOnly = async () => {
+    setSavingMediaSettings(true);
+    try {
+      await updateSettings({
+        promoVideoUrl: promoVideoUrl.trim(),
+        promoVideoTitle: promoVideoTitle.trim(),
+        promoVideoSubtitle: promoVideoSubtitle.trim(),
+        promoVideoLink: promoVideoLink.trim() || "/products",
+      });
+      showToast("Homepage video settings saved live.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save video");
+    } finally {
+      setSavingMediaSettings(false);
+    }
+  };
+
+  const handleSaveCategoriesOnly = async () => {
     setSavingMediaSettings(true);
     try {
       const normalizedCats = catList.map((c, i) => ({
@@ -302,14 +333,10 @@ export default function AdminMarketingPage() {
       }));
       await updateSettings({
         categoryConfig: normalizedCats,
-        promoVideoUrl: promoVideoUrl.trim(),
-        promoVideoTitle: promoVideoTitle.trim(),
-        promoVideoSubtitle: promoVideoSubtitle.trim(),
-        promoVideoLink: promoVideoLink.trim() || "/products",
       });
-      showToast("Categories order, images & homepage video saved live.");
+      showToast("Categories order & images saved live.");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not save changes");
+      showToast(err instanceof Error ? err.message : "Could not save categories");
     } finally {
       setSavingMediaSettings(false);
     }
@@ -578,11 +605,11 @@ export default function AdminMarketingPage() {
               <button
                 type="button"
                 disabled={savingMediaSettings}
-                onClick={() => void handleSaveCategoryAndVideo()}
+                onClick={() => void handleSaveVideoOnly()}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E0E10] px-4 py-2 font-semibold uppercase text-[#D6B166] disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
-                {savingMediaSettings ? "Saving..." : "Save Video & Categories"}
+                {savingMediaSettings ? "Saving..." : "Save Video"}
               </button>
             </div>
 
@@ -701,7 +728,7 @@ export default function AdminMarketingPage() {
                 <button
                   type="button"
                   disabled={savingMediaSettings}
-                  onClick={() => void handleSaveCategoryAndVideo()}
+                  onClick={() => void handleSaveCategoriesOnly()}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E0E10] px-4 py-2 font-semibold uppercase text-[#D6B166] disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" />
@@ -973,16 +1000,28 @@ export default function AdminMarketingPage() {
               placeholder="Link (/products?category=Oud)"
               className="w-full border border-[#E8E2D7] px-3 py-2"
             />
-            <select
-              value={bPosition}
-              onChange={(e) =>
-                setBPosition(e.target.value as "HERO" | "MID_PROMO")
-              }
-              className="w-full border border-[#E8E2D7] px-3 py-2"
-            >
-              <option value="HERO">HERO Carousel</option>
-              <option value="MID_PROMO">MID_PROMO Strip</option>
-            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={bPosition}
+                onChange={(e) =>
+                  setBPosition(e.target.value as "HERO" | "MID_PROMO")
+                }
+                className="w-full border border-[#E8E2D7] px-3 py-2"
+              >
+                <option value="HERO">HERO Carousel</option>
+                <option value="MID_PROMO">MID_PROMO Strip</option>
+              </select>
+              <select
+                value={bTheme}
+                onChange={(e) =>
+                  setBTheme(e.target.value === "light" ? "light" : "dark")
+                }
+                className="w-full border border-[#E8E2D7] px-3 py-2"
+              >
+                <option value="dark">White Text (Recommended)</option>
+                <option value="light">Dark / Brown Text</option>
+              </select>
+            </div>
             <button
               type="submit"
               className="w-full bg-[#0E0E10] py-2.5 font-semibold uppercase text-[#D6B166]"

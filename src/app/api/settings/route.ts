@@ -282,14 +282,6 @@ export async function PATCH(req: NextRequest) {
     const { data: updated, error } = await sb
       .from("ShopSettings")
       .update({
-        deliveryChargePaise:
-          body.deliveryCharge !== undefined
-            ? rupeesToPaise(Math.max(0, Number(body.deliveryCharge)))
-            : current.deliveryChargePaise,
-        freeDeliveryPaise:
-          body.freeDeliveryAbove !== undefined
-            ? rupeesToPaise(Math.max(0, Number(body.freeDeliveryAbove)))
-            : current.freeDeliveryPaise,
         ...spPatch,
         updatedAt: new Date().toISOString(),
       })
@@ -302,8 +294,6 @@ export async function PATCH(req: NextRequest) {
     }
 
     await logAudit(auth.sub, "UPDATE_DELIVERY_SETTINGS", "ShopSettings", "default", {
-      deliveryChargePaise: updated.deliveryChargePaise,
-      freeDeliveryPaise: updated.freeDeliveryPaise,
       ...spPatch,
     });
 

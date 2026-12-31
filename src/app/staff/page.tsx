@@ -200,8 +200,17 @@ export default function AdminStaffPage() {
             <input
               required
               type="tel"
+              inputMode="numeric"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const d = raw.replace(/\D/g, "");
+                if (raw.includes("+91") || raw.trim().startsWith("0") || (d.length >= 12 && d.startsWith("91"))) {
+                  setPhone(d.slice(-10));
+                } else {
+                  setPhone(d.length > 10 && phone.length === 10 ? phone : d.slice(0, 10));
+                }
+              }}
               placeholder="10-digit Mobile Number (for login, e.g. 9820123456)"
               className="w-full border border-[#E8E2D7] px-3 py-2"
             />

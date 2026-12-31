@@ -317,10 +317,15 @@ export async function DELETE(
       .update({
         isActive: false,
         tags: nextTags,
+        images: [],
         slug: `${prod?.slug || id}-deleted-${Date.now()}`,
         updatedAt: new Date().toISOString(),
       })
       .eq("id", id);
+
+    if (!archErr && Array.isArray(existingProd?.images)) {
+      await cleanupUnusedAminMedia(sb, existingProd.images as string[], []);
+    }
 
     if (archErr) {
       return NextResponse.json(
