@@ -13,6 +13,7 @@ import {
   FileSpreadsheet,
   FolderTree,
   Gift,
+  Globe,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -84,6 +85,12 @@ const ADMIN_NAV: NavItem[] = [
     label: "Customers",
     href: "/customers",
     icon: Users,
+    permKey: "canViewCustomers",
+  },
+  {
+    label: "Website Logins",
+    href: "/website-logins",
+    icon: Globe,
     permKey: "canViewCustomers",
   },
   {

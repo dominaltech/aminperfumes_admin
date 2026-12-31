@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
 
   const { data } = await sb
     .from("Order")
-    .select("*, customer:Customer(name, phone)")
+    .select("*, customer:Customer!Order_customerId_fkey(name, phone)")
     .order("createdAt", { ascending: false });
   return NextResponse.json(
     (data ?? []).map((o) => {

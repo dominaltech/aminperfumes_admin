@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await sb
     .from("Order")
     .select(
-      "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
+      "*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
     )
     .order("createdAt", { ascending: false })
     .limit(1000);
