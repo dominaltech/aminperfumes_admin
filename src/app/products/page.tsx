@@ -101,6 +101,7 @@ export default function AdminProductsPage() {
   const [isNewArrival, setIsNewArrival] = useState(false);
   const [isSingleVariant, setIsSingleVariant] = useState(false);
   const [showFreeDelivery, setShowFreeDelivery] = useState(false);
+  const [showOnWebsite, setShowOnWebsite] = useState(true);
   const [topNotes, setTopNotes] = useState<string[]>(["Saffron", "Bergamot"]);
   const [topNotesDropdownOpen, setTopNotesDropdownOpen] = useState(false);
   const [noteSearch, setNoteSearch] = useState("");
@@ -281,6 +282,7 @@ export default function AdminProductsPage() {
     const defaultPerfumeCat =
       categoryOptions.find((c) => /^perfumes?$/i.test(c)) ?? "Perfumes";
     setShowFreeDelivery(true);
+    setShowOnWebsite(true);
     setTopNotes(["Saffron", "Bergamot"]);
     setTopNotesDropdownOpen(false);
     setNoteSearch("");
@@ -325,6 +327,11 @@ export default function AdminProductsPage() {
       p.showFreeDelivery !== undefined
         ? Boolean(p.showFreeDelivery)
         : /^perfumes?$/i.test(p.category.trim())
+    );
+    setShowOnWebsite(
+      p.showOnWebsite !== undefined
+        ? Boolean(p.showOnWebsite)
+        : Boolean(p.isActive)
     );
     setTopNotes(
       Array.isArray(p.topNotes) && p.topNotes.length > 0
@@ -550,6 +557,7 @@ export default function AdminProductsPage() {
       isSingleVariant,
       isDiscoverySet: Boolean(existing?.isDiscoverySet),
       showFreeDelivery,
+      showOnWebsite,
       variants: cleanedVariants,
     };
 
@@ -663,6 +671,11 @@ export default function AdminProductsPage() {
                         <Truck className="h-3 w-3" /> Free Delivery
                       </span>
                     )}
+                    {p.showOnWebsite === false && (
+                      <span className="mt-1 ml-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                        Hidden on Website
+                      </span>
+                    )}
                   </div>
                 </div>
                 <button
@@ -771,17 +784,24 @@ export default function AdminProductsPage() {
                     {totalStock} units
                   </td>
                   <td className="px-4 py-3.5">
-                    <button
-                      type="button"
-                      onClick={() => void toggleProductActive(p.id)}
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
-                        p.isActive
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-neutral-100 text-neutral-500"
-                      }`}
-                    >
-                      {p.isActive ? "Active" : "Hidden"}
-                    </button>
+                    <div className="flex flex-col items-start gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void toggleProductActive(p.id)}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
+                          p.isActive
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-neutral-100 text-neutral-500"
+                        }`}
+                      >
+                        {p.isActive ? "Active" : "Hidden"}
+                      </button>
+                      {p.showOnWebsite === false && (
+                        <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          Hidden on Website
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="space-x-2 px-4 py-3.5 text-right whitespace-nowrap">
                     <button
@@ -992,6 +1012,15 @@ export default function AdminProductsPage() {
                     className="h-4 w-4 accent-[#B88933]"
                   />
                   Single Volume Display Only (No multi-ML switcher)
+                </label>
+                <label className="inline-flex items-center gap-2 rounded-md border border-[#C5A059] bg-[#FAF8F4] px-2.5 py-1 text-[#141414]">
+                  <input
+                    type="checkbox"
+                    checked={showOnWebsite}
+                    onChange={(e) => setShowOnWebsite(e.target.checked)}
+                    className="h-4 w-4 accent-[#B88933]"
+                  />
+                  <span className="font-semibold">Show on Website</span>
                 </label>
                 <label className="inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-emerald-900">
                   <input

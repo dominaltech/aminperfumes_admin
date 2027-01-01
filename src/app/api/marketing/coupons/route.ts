@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
+import { isMissingColumnError } from "@/lib/server/cdn";
 import { checkStaffPermission } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
@@ -26,7 +27,14 @@ export async function GET(req: NextRequest) {
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 500 });
   }
-  return NextResponse.json(data ?? []);
+  return NextResponse.json(
+    (data ?? []).map((c) => ({
+      ...c,
+      applicableCategories: Array.isArray(c.applicableCategories)
+        ? c.applicableCategories
+        : [],
+    }))
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -43,24 +51,53 @@ export async function POST(req: NextRequest) {
   }
 
   const body = (await req.json()) as Record<string, unknown>;
+  const applicableCategories = Array.isArray(body.applicableCategories)
+    ? Array.from(
+        new Set(
+          body.applicableCategories
+            .map((c) => String(c ?? "").trim())
+            .filter(Boolean)
+        )
+      )
+    : [];
+
+  const baseInsert = {
+    code: String(body.code ?? "").trim().toUpperCase(),
+    description: String(body.description ?? "").trim(),
+    type: String(body.type ?? "PERCENT"),
+    value: Number(body.value ?? 10),
+    minOrder: Number(body.minOrder ?? 0),
+    expiryDate: new Date(String(body.expiryDate ?? "2028-12-31")).toISOString(),
+    isActive: body.isActive !== false,
+  };
+
   const sb = getSupabaseAdmin();
-  const { data, error } = await sb
+  let { data, error } = await sb
     .from("Coupon")
     .insert({
-      code: String(body.code ?? "").trim().toUpperCase(),
-      description: String(body.description ?? "").trim(),
-      type: String(body.type ?? "PERCENT"),
-      value: Number(body.value ?? 10),
-      minOrder: Number(body.minOrder ?? 0),
-      expiryDate: new Date(String(body.expiryDate ?? "2028-12-31")).toISOString(),
-      isActive: body.isActive !== false,
+      ...baseInsert,
+      applicableCategories,
     })
     .select("*")
     .single();
 
+  if (error && isMissingColumnError(error)) {
+    const retry = await sb
+      .from("Coupon")
+      .insert(baseInsert)
+      .select("*")
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
   }
-  return NextResponse.json(data);
+  return NextResponse.json({
+    ...data,
+    applicableCategories: Array.isArray(data?.applicableCategories)
+      ? data.applicableCategories
+      : applicableCategories,
+  });
 }
-

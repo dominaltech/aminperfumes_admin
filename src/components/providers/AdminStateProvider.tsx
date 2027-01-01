@@ -675,6 +675,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       isSingleVariant: Boolean(product.isSingleVariant),
       isDiscoverySet: Boolean(product.isDiscoverySet),
       showFreeDelivery: Boolean(product.showFreeDelivery),
+      showOnWebsite: product.showOnWebsite !== false,
       variants: product.variants.map((v) => ({
         id: isNew || v.id.startsWith("var-") ? undefined : v.id,
         mlSize: v.mlSize,
@@ -890,6 +891,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       minOrder: coupon.minOrder,
       expiryDate: coupon.expiryDate,
       isActive: coupon.isActive,
+      applicableCategories: coupon.applicableCategories ?? [],
     };
     if (isNew) {
       await apiFetch("/marketing/coupons", {

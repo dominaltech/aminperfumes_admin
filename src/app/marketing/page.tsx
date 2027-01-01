@@ -121,6 +121,7 @@ export default function AdminMarketingPage() {
   const [cValue, setCValue] = useState(15);
   const [cMin, setCMin] = useState(1999);
   const [cExpiry, setCExpiry] = useState("2028-12-31");
+  const [cCategories, setCCategories] = useState<string[]>([]);
 
   const [confirmDelete, setConfirmDelete] = useState<{
     kind: "banner" | "coupon";
@@ -217,6 +218,7 @@ export default function AdminMarketingPage() {
     setCValue(15);
     setCMin(500);
     setCExpiry("2028-12-31");
+    setCCategories([]);
     setCouponModal(true);
   };
 
@@ -228,6 +230,7 @@ export default function AdminMarketingPage() {
     setCValue(c.value);
     setCMin(c.minOrder);
     setCExpiry((c.expiryDate || "2028-12-31").slice(0, 10));
+    setCCategories(Array.isArray(c.applicableCategories) ? c.applicableCategories : []);
     setCouponModal(true);
   };
 
@@ -245,6 +248,7 @@ export default function AdminMarketingPage() {
         usageCount: 0,
         expiryDate: cExpiry || "2028-12-31",
         isActive: true,
+        applicableCategories: cCategories,
       },
       isNew
     );
@@ -902,6 +906,23 @@ export default function AdminMarketingPage() {
                   • Min Order {formatINR(c.minOrder)}
                 </p>
                 <p className="text-neutral-500">{c.description}</p>
+                <div className="flex flex-wrap gap-1">
+                  {Array.isArray(c.applicableCategories) &&
+                  c.applicableCategories.length > 0 ? (
+                    c.applicableCategories.map((cat) => (
+                      <span
+                        key={cat}
+                        className="rounded border border-[#E8E2D7] bg-[#FAF8F4] px-2 py-0.5 text-[10px] font-semibold text-[#654D3E]"
+                      >
+                        {cat}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      All Categories
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center justify-between text-[11px] text-neutral-500">
                   <span>Used {c.usageCount} times</span>
                   <span>Exp: {(c.expiryDate || "").slice(0, 10)}</span>
@@ -1127,6 +1148,55 @@ export default function AdminMarketingPage() {
                   placeholder="e.g. 500"
                   className="mt-1 w-full border border-[#E8E2D7] px-2 py-2"
                 />
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                  Applicable Categories
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setCCategories([])}
+                  className={`text-[10px] font-semibold underline ${
+                    cCategories.length === 0
+                      ? "text-emerald-700"
+                      : "text-neutral-500 hover:text-[#141414]"
+                  }`}
+                >
+                  All Categories ({cCategories.length === 0 ? "Selected" : "Clear"})
+                </button>
+              </div>
+              <p className="mt-0.5 text-[10px] text-neutral-500">
+                Leave unselected for all products, or select categories where this coupon applies.
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {(catList.length > 0
+                  ? catList.map((c) => c.slug)
+                  : ["Perfumes", "Attar", "Oud", "Men", "Women", "Bakhoor", "Gift Sets", "Items", "Accessories"]
+                ).map((slug) => {
+                  const selected = cCategories.includes(slug);
+                  return (
+                    <button
+                      key={slug}
+                      type="button"
+                      onClick={() =>
+                        setCCategories((prev) =>
+                          prev.includes(slug)
+                            ? prev.filter((item) => item !== slug)
+                            : [...prev, slug]
+                        )
+                      }
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        selected
+                          ? "border-[#141414] bg-[#141414] text-[#D6B166]"
+                          : "border-[#E8E2D7] bg-[#FAF8F4] text-neutral-600 hover:border-[#B88933]"
+                      }`}
+                    >
+                      {slug}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div>

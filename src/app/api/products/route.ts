@@ -49,6 +49,10 @@ function serializeProduct(
       p.showFreeDelivery !== undefined && p.showFreeDelivery !== null
         ? Boolean(p.showFreeDelivery)
         : String(p.category ?? "").trim().toLowerCase() === "perfumes",
+    showOnWebsite:
+      p.showOnWebsite !== undefined && p.showOnWebsite !== null
+        ? Boolean(p.showOnWebsite)
+        : Boolean(p.isActive),
     variants: variants.map((v) => ({
       id: v.id,
       productId: v.productId,
@@ -151,6 +155,7 @@ export async function POST(req: NextRequest) {
     isSingleVariant?: boolean;
     isDiscoverySet?: boolean;
     showFreeDelivery?: boolean;
+    showOnWebsite?: boolean;
     variants: Array<{
       mlSize: string;
       price?: number;
@@ -198,6 +203,7 @@ export async function POST(req: NextRequest) {
         body.showFreeDelivery !== undefined
           ? Boolean(body.showFreeDelivery)
           : String(body.category ?? "").trim().toLowerCase() === "perfumes",
+      showOnWebsite: body.showOnWebsite !== false,
     })
     .select("*")
     .single();

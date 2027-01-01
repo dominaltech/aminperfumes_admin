@@ -95,6 +95,7 @@ export interface Product {
   isSingleVariant?: boolean;
   isDiscoverySet?: boolean;
   showFreeDelivery?: boolean;
+  showOnWebsite?: boolean;
   variants: ProductVariant[];
 }
 
@@ -268,6 +269,7 @@ export interface Coupon {
   usageCount: number;
   expiryDate: string;
   isActive: boolean;
+  applicableCategories?: string[];
 }
 
 export interface StaffUser {
@@ -312,7 +314,9 @@ export interface ShopSettings {
   shipprimeDefaultHeightCm: number;
   shipprimeHsnCode: string;
   codEnabled: boolean;
+  prepaidDiscountType?: "PERCENT" | "FLAT";
   prepaidDiscountPercent: number;
+  prepaidDiscountFlat?: number;
   codExtraCharge: number;
   codAdvanceAmount: number;
   locationApiKeys?: string[];

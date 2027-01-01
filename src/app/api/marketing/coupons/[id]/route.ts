@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthStaff } from "@/lib/server/auth";
+import { isMissingColumnError } from "@/lib/server/cdn";
 import { checkStaffPermission } from "@/lib/server/permissions";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
@@ -21,31 +22,60 @@ export async function PATCH(
 
   const { id } = await context.params;
   const body = (await req.json()) as Record<string, unknown>;
-  const patch: Record<string, unknown> = {};
+  const basePatch: Record<string, unknown> = {};
 
   if (body.code !== undefined)
-    patch.code = String(body.code).trim().toUpperCase();
+    basePatch.code = String(body.code).trim().toUpperCase();
   if (body.description !== undefined)
-    patch.description = String(body.description).trim();
-  if (body.type !== undefined) patch.type = String(body.type);
-  if (body.value !== undefined) patch.value = Number(body.value);
-  if (body.minOrder !== undefined) patch.minOrder = Number(body.minOrder);
+    basePatch.description = String(body.description).trim();
+  if (body.type !== undefined) basePatch.type = String(body.type);
+  if (body.value !== undefined) basePatch.value = Number(body.value);
+  if (body.minOrder !== undefined) basePatch.minOrder = Number(body.minOrder);
   if (body.expiryDate !== undefined)
-    patch.expiryDate = new Date(String(body.expiryDate)).toISOString();
-  if (body.isActive !== undefined) patch.isActive = Boolean(body.isActive);
+    basePatch.expiryDate = new Date(String(body.expiryDate)).toISOString();
+  if (body.isActive !== undefined) basePatch.isActive = Boolean(body.isActive);
+
+  const catPatch: Record<string, unknown> = {};
+  if (body.applicableCategories !== undefined) {
+    catPatch.applicableCategories = Array.isArray(body.applicableCategories)
+      ? Array.from(
+          new Set(
+            body.applicableCategories
+              .map((c) => String(c ?? "").trim())
+              .filter(Boolean)
+          )
+        )
+      : [];
+  }
 
   const sb = getSupabaseAdmin();
-  const { data, error } = await sb
+  let { data, error } = await sb
     .from("Coupon")
-    .update(patch)
+    .update({ ...basePatch, ...catPatch })
     .eq("id", id)
     .select("*")
     .single();
 
+  if (error && isMissingColumnError(error)) {
+    const retry = await sb
+      .from("Coupon")
+      .update(basePatch)
+      .eq("id", id)
+      .select("*")
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 400 });
   }
-  return NextResponse.json(data);
+  return NextResponse.json({
+    ...data,
+    applicableCategories: Array.isArray(data?.applicableCategories)
+      ? data.applicableCategories
+      : [],
+  });
 }
 
 export async function DELETE(
@@ -72,4 +102,3 @@ export async function DELETE(
   }
   return NextResponse.json({ ok: true });
 }
-

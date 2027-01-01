@@ -88,7 +88,14 @@ function serializeSettings(
       row.shipprimeHsnCode ?? row.shiprocketHsnCode ?? "330300"
     ),
     codEnabled: typeof row.codEnabled === "boolean" ? row.codEnabled : true,
+    prepaidDiscountType:
+      String(row.prepaidDiscountType ?? "PERCENT").toUpperCase() === "FLAT"
+        ? ("FLAT" as const)
+        : ("PERCENT" as const),
     prepaidDiscountPercent: Number(row.prepaidDiscountPercent ?? 0),
+    prepaidDiscountFlat: paiseToRupees(
+      Number(row.prepaidDiscountFlatPaise ?? 0)
+    ),
     codExtraCharge: paiseToRupees(Number(row.codExtraChargePaise ?? 0)),
     codAdvanceAmount: paiseToRupees(Number(row.codAdvanceAmountPaise ?? 0)),
     locationApiKeys: Array.isArray(row.locationApiKeys)
@@ -278,16 +285,44 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  const extraPrepaidPatch: Record<string, unknown> = {};
+  if (body.prepaidDiscountType !== undefined) {
+    extraPrepaidPatch.prepaidDiscountType =
+      String(body.prepaidDiscountType).toUpperCase() === "FLAT"
+        ? "FLAT"
+        : "PERCENT";
+  }
+  if (body.prepaidDiscountFlat !== undefined) {
+    extraPrepaidPatch.prepaidDiscountFlatPaise = rupeesToPaise(
+      Math.max(0, Number(body.prepaidDiscountFlat) || 0)
+    );
+  }
+
   if (auth.role === "MANAGER") {
-    const { data: updated, error } = await sb
+    let { data: updated, error } = await sb
       .from("ShopSettings")
       .update({
         ...spPatch,
+        ...extraPrepaidPatch,
         updatedAt: new Date().toISOString(),
       })
       .eq("id", "default")
       .select("*")
       .single();
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await sb
+        .from("ShopSettings")
+        .update({
+          ...spPatch,
+          updatedAt: new Date().toISOString(),
+        })
+        .eq("id", "default")
+        .select("*")
+        .single();
+      updated = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json({ message: error.message }, { status: 400 });
@@ -295,6 +330,7 @@ export async function PATCH(req: NextRequest) {
 
     await logAudit(auth.sub, "UPDATE_DELIVERY_SETTINGS", "ShopSettings", "default", {
       ...spPatch,
+      ...extraPrepaidPatch,
     });
 
     return NextResponse.json(serializeSettings(updated as Record<string, unknown>));
@@ -395,6 +431,7 @@ export async function PATCH(req: NextRequest) {
     .from("ShopSettings")
     .update({
       ...baseUpdate,
+      ...extraPrepaidPatch,
       ...storefrontMediaPatch,
     })
     .eq("id", "default")
