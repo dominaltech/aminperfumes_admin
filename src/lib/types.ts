@@ -134,6 +134,7 @@ export interface OrderItem {
   mlSize: string;
   sku: string;
   qty: number;
+  weightGrams?: number | null;
   unitPrice: number | null;
 }
 
@@ -301,7 +302,6 @@ export interface ShopSettings {
   shipprimeLiveRatesEnabled: boolean;
   shipprimeAutoCreateOrder: boolean;
   shipprimeAutoPack: boolean;
-  shipprimePreferredTpls: string[];
   shipprimePickupName: string;
   shipprimePickupPhone: string;
   shipprimePickupAddress1: string;

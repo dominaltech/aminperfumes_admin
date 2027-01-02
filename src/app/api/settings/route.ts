@@ -54,9 +54,6 @@ function serializeSettings(
       typeof row.shipprimeAutoPack === "boolean"
         ? row.shipprimeAutoPack
         : false,
-    shipprimePreferredTpls: Array.isArray(row.shipprimePreferredTpls)
-      ? (row.shipprimePreferredTpls as string[])
-      : ["XPRESSBEES", "DTDC", "SHADOWFAX", "DELHIVERY"],
     shipprimePickupName: String(row.shipprimePickupName ?? "AMiN PERFUMES"),
     shipprimePickupPhone: String(row.shipprimePickupPhone ?? "7020754990"),
     shipprimePickupAddress1: String(
@@ -179,14 +176,6 @@ function buildShipprimeSettingsPatch(
   }
   if (body.shipprimeAutoPack !== undefined) {
     patch.shipprimeAutoPack = Boolean(body.shipprimeAutoPack);
-  }
-  if (body.shipprimePreferredTpls !== undefined) {
-    const arr = Array.isArray(body.shipprimePreferredTpls)
-      ? body.shipprimePreferredTpls
-          .map((t) => String(t).trim().toUpperCase())
-          .filter(Boolean)
-      : [];
-    patch.shipprimePreferredTpls = arr;
   }
   if (body.shipprimePickupName !== undefined) {
     patch.shipprimePickupName =

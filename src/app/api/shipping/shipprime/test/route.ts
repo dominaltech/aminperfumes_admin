@@ -35,7 +35,6 @@ export async function POST(req: NextRequest) {
         pickupPincode: cfg.pickupAddress.pincode,
         deliveryPincode: "400001",
         weightGrams: cfg.defaultWeightGrams,
-        preferredTpls: cfg.preferredTpls,
       }).catch(() => null),
     ]);
 

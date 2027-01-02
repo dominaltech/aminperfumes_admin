@@ -13,16 +13,6 @@ import {
 import { useAdminState } from "@/components/providers/AdminStateProvider";
 import { ShipprimeRateOption, ShopSettings } from "@/lib/types";
 
-const KNOWN_COURIERS = [
-  "XPRESSBEES",
-  "DTDC",
-  "SHADOWFAX",
-  "DELHIVERY",
-  "AMAZON",
-  "EKART",
-  "BLUEDART",
-] as const;
-
 export function ShipprimeSettingsCard() {
   const { settings, updateSettings, testShipprimeConnection, showToast } =
     useAdminState();
@@ -62,14 +52,6 @@ export function ShipprimeSettingsCard() {
       draft.shipprimeAutoCreateOrder ?? settings.shipprimeAutoCreateOrder ?? true,
     shipprimeAutoPack:
       draft.shipprimeAutoPack ?? settings.shipprimeAutoPack ?? false,
-    shipprimePreferredTpls:
-      draft.shipprimePreferredTpls ??
-      settings.shipprimePreferredTpls ?? [
-        "XPRESSBEES",
-        "DTDC",
-        "SHADOWFAX",
-        "DELHIVERY",
-      ],
     shipprimePickupName:
       draft.shipprimePickupName ?? settings.shipprimePickupName ?? "AMiN PERFUMES",
     shipprimePickupPhone:
@@ -102,14 +84,6 @@ export function ShipprimeSettingsCard() {
       draft.shipprimeHsnCode ?? settings.shipprimeHsnCode ?? "330300",
   };
 
-  const toggleCourier = (courier: string) => {
-    const current = form.shipprimePreferredTpls;
-    const next = current.includes(courier)
-      ? current.filter((c) => c !== courier)
-      : [...current, courier];
-    setDraft((prev) => ({ ...prev, shipprimePreferredTpls: next }));
-  };
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -118,7 +92,6 @@ export function ShipprimeSettingsCard() {
         shipprimeLiveRatesEnabled: form.shipprimeLiveRatesEnabled,
         shipprimeAutoCreateOrder: form.shipprimeAutoCreateOrder,
         shipprimeAutoPack: form.shipprimeAutoPack,
-        shipprimePreferredTpls: form.shipprimePreferredTpls,
         shipprimePickupName: form.shipprimePickupName,
         shipprimePickupPhone: form.shipprimePickupPhone,
         shipprimePickupAddress1: form.shipprimePickupAddress1,
@@ -157,10 +130,6 @@ export function ShipprimeSettingsCard() {
       setTesting(false);
     }
   };
-
-  const allCourierChoices = Array.from(
-    new Set([...KNOWN_COURIERS, ...form.shipprimePreferredTpls])
-  );
 
   return (
     <form

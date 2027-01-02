@@ -9,7 +9,6 @@ export interface ShipprimeRuntimeConfig {
   liveRatesEnabled: boolean;
   autoCreateOrder: boolean;
   autoPack: boolean;
-  preferredTpls: string[];
   pickupAddress: {
     name: string;
     phone: string;
@@ -107,11 +106,6 @@ export async function getShipprimeRuntimeConfig(
   }
 
   const creds = getShipprimeCredentials();
-  const preferredRaw = Array.isArray(row?.shipprimePreferredTpls)
-    ? (row!.shipprimePreferredTpls as unknown[])
-        .map((t) => String(t).trim().toUpperCase())
-        .filter(Boolean)
-    : ["XPRESSBEES", "DTDC", "SHADOWFAX", "DELHIVERY"];
 
   const defaultWeightGrams = Math.max(
     50,
@@ -142,7 +136,6 @@ export async function getShipprimeRuntimeConfig(
       typeof row?.shipprimeAutoPack === "boolean"
         ? row.shipprimeAutoPack
         : false,
-    preferredTpls: preferredRaw,
     pickupAddress: {
       name: String(row?.shipprimePickupName || "AMiN PERFUMES").trim().slice(0, 200),
       phone: cleanTenDigitPhone(row?.shipprimePickupPhone, "7020754990"),
@@ -290,7 +283,6 @@ export async function checkShipprimeServiceability(params: {
   pickupPincode: string;
   deliveryPincode: string;
   weightGrams: number;
-  preferredTpls?: string[];
 }): Promise<ShipprimeEstimateResult> {
   const pickup = cleanSixDigitPin(params.pickupPincode);
   const delivery = cleanSixDigitPin(params.deliveryPincode, "");
@@ -337,12 +329,8 @@ export async function checkShipprimeServiceability(params: {
     rtoCharge: Number(r.rtoCharge ?? 0),
   }));
 
-  const prefs = (params.preferredTpls ?? []).map((t) => t.toUpperCase());
-  const preferredRates =
-    prefs.length > 0 ? rates.filter((r) => prefs.includes(r.courier)) : rates;
-  const candidatePool = preferredRates.length > 0 ? preferredRates : rates;
   const selectedRate =
-    candidatePool
+    rates
       .slice()
       .sort((a, b) => a.totalCharge - b.totalCharge)[0] ?? null;
 
@@ -361,7 +349,6 @@ export async function createShipprimeOrderForOrder(
   orderId: string,
   overrides?: {
     weightGrams?: number;
-    preferredTpls?: string[];
     autoPack?: boolean;
   }
 ) {
@@ -374,46 +361,6 @@ export async function createShipprimeOrderForOrder(
 
   if (error || !order) {
     throw new Error(error?.message || "Order not found");
-  }
-
-  const currentWeightGrams =
-    order.packageWeightKg != null
-      ? Math.round(Number(order.packageWeightKg) * 1000)
-      : null;
-  const weightOverrideDiffers =
-    overrides?.weightGrams != null &&
-    currentWeightGrams != null &&
-    Math.round(overrides.weightGrams) !== currentWeightGrams;
-
-  if (order.awbCode || (order.shipprimeOrderId && !weightOverrideDiffers)) {
-    return {
-      alreadyExists: true,
-      shipprimeOrderId: order.shipprimeOrderId ? Number(order.shipprimeOrderId) : null,
-      awb: order.awbCode ? String(order.awbCode) : null,
-      courier: order.courierName ? String(order.courierName) : null,
-      labelUrl: order.labelUrl ? String(order.labelUrl) : null,
-      status: String(order.shipprimeStatus || "CONFIRMED"),
-    };
-  }
-
-  if (order.shipprimeOrderId && !order.awbCode && weightOverrideDiffers) {
-    try {
-      await shipprimeRequest(
-        `/v1/forward/${encodeURIComponent(String(order.orderNo))}/cancel`,
-        { method: "POST" }
-      );
-      await sb
-        .from("Order")
-        .update({
-          shipprimeOrderId: null,
-          awbCode: null,
-          labelUrl: null,
-          shipprimeStatus: null,
-        })
-        .eq("id", orderId);
-    } catch {
-      // Proceed even if ShipPrime cancel fails
-    }
   }
 
   const cfg = await getShipprimeRuntimeConfig();
@@ -443,13 +390,46 @@ export async function createShipprimeOrderForOrder(
 
   const weightGrams = Math.max(
     50,
-    Math.round(
-      overrides?.weightGrams ??
-        (order.packageWeightKg != null
-          ? Number(order.packageWeightKg) * 1000
-          : computed.weightGrams)
-    )
+    Math.round(overrides?.weightGrams ?? computed.weightGrams)
   );
+
+  const currentWeightGrams =
+    order.packageWeightKg != null
+      ? Math.round(Number(order.packageWeightKg) * 1000)
+      : null;
+  const weightChanged =
+    currentWeightGrams != null && weightGrams !== currentWeightGrams;
+
+  if (order.awbCode || (order.shipprimeOrderId && !weightChanged)) {
+    return {
+      alreadyExists: true,
+      shipprimeOrderId: order.shipprimeOrderId ? Number(order.shipprimeOrderId) : null,
+      awb: order.awbCode ? String(order.awbCode) : null,
+      courier: order.courierName ? String(order.courierName) : null,
+      labelUrl: order.labelUrl ? String(order.labelUrl) : null,
+      status: String(order.shipprimeStatus || "CONFIRMED"),
+    };
+  }
+
+  if (order.shipprimeOrderId && !order.awbCode && weightChanged) {
+    try {
+      await shipprimeRequest(
+        `/v1/forward/${encodeURIComponent(String(order.orderNo))}/cancel`,
+        { method: "POST" }
+      );
+      await sb
+        .from("Order")
+        .update({
+          shipprimeOrderId: null,
+          awbCode: null,
+          labelUrl: null,
+          shipprimeStatus: null,
+        })
+        .eq("id", orderId);
+    } catch {
+      // Proceed even if ShipPrime cancel fails
+    }
+  }
 
   const addr = (order.shippingAddress ?? {}) as Record<string, unknown>;
   const cust = order.customer as { name?: string; phone?: string } | null;
@@ -470,14 +450,6 @@ export async function createShipprimeOrderForOrder(
     Math.round(Number(order.totalPaise ?? order.subtotalPaise ?? 100) / 100)
   );
 
-  const tpls = (
-    overrides?.preferredTpls && overrides.preferredTpls.length > 0
-      ? overrides.preferredTpls
-      : cfg.preferredTpls
-  )
-    .map((t) => t.trim().toUpperCase())
-    .filter(Boolean);
-
   const isCodOrder =
     order.paymentMode === "COD" || order.paymentMode === "PARTIAL_COD";
   const collectibleAmount = isCodOrder
@@ -496,7 +468,6 @@ export async function createShipprimeOrderForOrder(
     weightGrams,
     declaredValue,
     autoPack: overrides?.autoPack ?? cfg.autoPack,
-    ...(tpls.length > 0 ? { preferredTpls: tpls } : {}),
     items: items.slice(0, 50).map((it) => ({
       name: `${String(it.productName)} (${String(it.mlSize)})`.slice(0, 200),
       sku: String(it.sku || "AMIN-SKU").slice(0, 64),
@@ -584,7 +555,7 @@ export async function createShipprimeOrderForOrder(
         shipprimeOrderId: res.orderId ?? null,
         shipprimeStatus: res.orderStatus || (isPacked ? "PACKED" : "CONFIRMED"),
         awbCode: res.awb || order.awbCode || null,
-        courierName: res.courier || (tpls[0] ?? order.courierName) || null,
+        courierName: res.courier || order.courierName || null,
         labelUrl: res.labelUrl || order.labelUrl || null,
         orderStatus: nextOrderStatus,
         packageWeightKg: Number((weightGrams / 1000).toFixed(3)),
@@ -625,12 +596,12 @@ export async function createShipprimeOrderForOrder(
 
 export async function packShipprimeOrder(
   orderId: string,
-  opts?: { selectedCourier?: string; weightGrams?: number }
+  opts?: { weightGrams?: number }
 ) {
   const sb = getSupabaseAdmin();
   const { data: order, error } = await sb
     .from("Order")
-    .select("*")
+    .select("*, items:OrderItem(*, variant:Variant(*))")
     .eq("id", orderId)
     .single();
 
@@ -638,20 +609,39 @@ export async function packShipprimeOrder(
     throw new Error(error?.message || "Order not found");
   }
 
-  const chosenCourier = opts?.selectedCourier?.trim().toUpperCase();
+  const cfg = await getShipprimeRuntimeConfig();
+  const items = (order.items ?? []) as Array<
+    Record<string, unknown> & { variant?: Record<string, unknown> }
+  >;
+  const computed = computeParcelSpec(
+    items.map((it) => ({
+      qty: Number(it.qty ?? 1),
+      weightGrams:
+        it.variant?.weightGrams != null ? Number(it.variant.weightGrams) : null,
+      lengthCm:
+        it.variant?.lengthCm != null ? Number(it.variant.lengthCm) : null,
+      breadthCm:
+        it.variant?.breadthCm != null ? Number(it.variant.breadthCm) : null,
+      heightCm:
+        it.variant?.heightCm != null ? Number(it.variant.heightCm) : null,
+    })),
+    cfg
+  );
+
+  const desiredGrams = Math.max(
+    50,
+    Math.round(opts?.weightGrams ?? computed.weightGrams)
+  );
   const currentGrams =
     order.packageWeightKg != null
       ? Math.round(Number(order.packageWeightKg) * 1000)
       : null;
   const weightChanged =
-    opts?.weightGrams != null &&
-    currentGrams != null &&
-    Math.round(opts.weightGrams) !== currentGrams;
+    currentGrams != null && desiredGrams !== currentGrams;
 
   if (!order.shipprimeOrderId) {
     return createShipprimeOrderForOrder(orderId, {
-      weightGrams: opts?.weightGrams,
-      preferredTpls: chosenCourier ? [chosenCourier] : undefined,
+      weightGrams: desiredGrams,
       autoPack: true,
     });
   }
@@ -667,8 +657,8 @@ export async function packShipprimeOrder(
     };
   }
 
-  // If admin overrode courier or weight after CONFIRMED creation, cancel & recreate cleanly
-  if (chosenCourier || weightChanged) {
+  // If parcel weight changed after CONFIRMED creation, cancel & recreate cleanly so ShipPrime uses accurate weight
+  if (weightChanged) {
     try {
       await shipprimeRequest(
         `/v1/forward/${encodeURIComponent(String(order.orderNo))}/cancel`,
@@ -685,8 +675,7 @@ export async function packShipprimeOrder(
         .eq("id", orderId);
 
       return createShipprimeOrderForOrder(orderId, {
-        weightGrams: opts?.weightGrams,
-        preferredTpls: chosenCourier ? [chosenCourier] : undefined,
+        weightGrams: desiredGrams,
         autoPack: true,
       });
     } catch {

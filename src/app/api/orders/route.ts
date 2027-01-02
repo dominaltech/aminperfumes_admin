@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await sb
     .from("Order")
     .select(
-      "*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
+      "*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(weightGrams, product:Product(brand, images)))"
     )
     .order("createdAt", { ascending: false })
     .limit(1000);
@@ -43,19 +43,28 @@ export async function GET(req: NextRequest) {
         customerId: o.customerId,
         customerName: cust?.name ?? String(addr.recipientName ?? ""),
         customerPhone: cust?.phone ?? String(addr.phone ?? ""),
-        items: items.map((it) => ({
-          productId: "",
-          variantId: it.variantId,
-          productName: it.productName,
-          brand: "AMIN",
-          image: "",
-          mlSize: it.mlSize,
-          sku: it.sku,
-          qty: it.qty,
-          unitPrice: showPrices
-            ? paiseToRupees(Number(it.unitPricePaise ?? 0))
-            : null,
-        })),
+        items: items.map((it) => {
+          const variantObj = (
+            Array.isArray(it.variant) ? it.variant[0] : it.variant
+          ) as { weightGrams?: number | null } | null | undefined;
+          return {
+            productId: "",
+            variantId: it.variantId,
+            productName: it.productName,
+            brand: "AMIN",
+            image: "",
+            mlSize: it.mlSize,
+            sku: it.sku,
+            qty: it.qty,
+            weightGrams:
+              variantObj?.weightGrams != null
+                ? Number(variantObj.weightGrams)
+                : null,
+            unitPrice: showPrices
+              ? paiseToRupees(Number(it.unitPricePaise ?? 0))
+              : null,
+          };
+        }),
         subtotal: showPrices ? paiseToRupees(o.subtotalPaise) : null,
         discount: showPrices ? paiseToRupees(o.discountPaise) : null,
         discoveryDiscount: showPrices

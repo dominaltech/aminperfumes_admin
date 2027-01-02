@@ -161,17 +161,29 @@ export default function AdminOrdersPage() {
     minDays?: number | null;
     maxDays?: number | null;
   } | null>(null);
-  const [selectedCourier, setSelectedCourier] = useState<string>("");
+  const [missingWeightItems, setMissingWeightItems] = useState<string[]>([]);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const openShipModal = (ord: OnlineOrder) => {
+    const defaultUnitGrams = settings?.shipprimeDefaultWeightGrams ?? 500;
+    const itemBasedGrams = ord.items.reduce((sum, it) => {
+      const qty = Math.max(1, Math.floor(Number(it.qty) || 1));
+      const unitG =
+        it.weightGrams != null && Number(it.weightGrams) > 0
+          ? Number(it.weightGrams)
+          : defaultUnitGrams;
+      return sum + unitG * qty;
+    }, 0);
     const initialGrams =
-      ord.packageWeightKg != null
+      ord.awbCode && ord.packageWeightKg != null
         ? Math.max(50, Math.round(ord.packageWeightKg * 1000))
-        : settings?.shipprimeDefaultWeightGrams ?? 500;
+        : Math.max(50, Math.round(itemBasedGrams || defaultUnitGrams));
+    const missingItems = ord.items
+      .filter((it) => !(it.weightGrams != null && Number(it.weightGrams) > 0))
+      .map((it) => `${it.productName} (${it.mlSize})`);
     setShipOrderId(ord.id);
     setPkgWeightGrams(initialGrams);
-    setSelectedCourier(ord.courierName ? ord.courierName.toUpperCase() : "");
+    setMissingWeightItems(missingItems);
     setRatesError(null);
     setCourierRates([]);
     setEddInfo(
@@ -183,14 +195,14 @@ export default function AdminOrdersPage() {
       fetchOrderCourierRates(ord.id, { weightGrams: initialGrams })
         .then((res) => {
           setCourierRates(res.rates);
+          if (Array.isArray(res.missingWeightItems)) {
+            setMissingWeightItems(res.missingWeightItems);
+          }
           setEddInfo({
             zone: res.zone,
             minDays: res.minDays,
             maxDays: res.maxDays,
           });
-          if (res.selectedRate && !ord.courierName) {
-            setSelectedCourier(res.selectedRate.courier);
-          }
         })
         .catch((err) => {
           setCourierRates([]);
@@ -253,9 +265,6 @@ export default function AdminOrdersPage() {
         minDays: res.minDays,
         maxDays: res.maxDays,
       });
-      if (res.selectedRate && !selectedCourier) {
-        setSelectedCourier(res.selectedRate.courier);
-      }
     } catch (err) {
       setRatesError(
         err instanceof Error ? err.message : "Could not load courier rates"
@@ -273,7 +282,6 @@ export default function AdminOrdersPage() {
     try {
       await runOrderShipprimeAction(shipOrder.id, {
         action,
-        courier: selectedCourier || undefined,
         weightGrams: pkgWeightGrams,
         autoPack: action === "pack",
       });
@@ -839,13 +847,13 @@ export default function AdminOrdersPage() {
               </div>
             </div>
 
-            {/* Parcel Weight & Courier Selection (Editable before AWB) */}
+            {/* Parcel Weight & Estimated Shipping Rate (Editable before AWB) */}
             {!shipOrder.awbCode && (
               <div className="rounded-lg border border-[#E8E2D7] p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                     <Box className="h-3.5 w-3.5 text-[#B88933]" />
-                    Packed Weight &amp; Live Courier Rates
+                    Packed Weight &amp; Estimated Rate
                   </p>
                   <button
                     type="button"
@@ -856,9 +864,19 @@ export default function AdminOrdersPage() {
                     <RefreshCw
                       className={`h-3 w-3 ${ratesLoading ? "animate-spin" : ""}`}
                     />
-                    Refresh Rates
+                    Refresh Estimate
                   </button>
                 </div>
+
+                {missingWeightItems.length > 0 && (
+                  <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                    No weight saved yet for:{" "}
+                    <strong>{missingWeightItems.join(", ")}</strong>. Using
+                    default{" "}
+                    <strong>{settings?.shipprimeDefaultWeightGrams ?? 500}g</strong>{" "}
+                    per unit. Set exact weights in Products for accurate rates.
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="w-48">
@@ -891,19 +909,24 @@ export default function AdminOrdersPage() {
                   </p>
                 </div>
 
-                {/* Available ShipPrime Couriers */}
-                <div className="space-y-2 pt-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-                    Available Couriers
-                    {eddInfo?.zone ? ` • Zone ${eddInfo.zone}` : ""}
-                    {eddInfo?.minDays != null && eddInfo?.maxDays != null
-                      ? ` • ${eddInfo.minDays}-${eddInfo.maxDays} days`
-                      : ""}
-                  </p>
+                {/* Read-only estimated shipping rate summary (courier chosen automatically by ShipPrime defaults) */}
+                <div className="space-y-2 border-t border-[#F1ECE2] pt-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                      Estimated Rate for {(pkgWeightGrams / 1000).toFixed(2)} kg
+                      {eddInfo?.zone ? ` • Zone ${eddInfo.zone}` : ""}
+                      {eddInfo?.minDays != null && eddInfo?.maxDays != null
+                        ? ` • ${eddInfo.minDays}-${eddInfo.maxDays} days`
+                        : ""}
+                    </p>
+                    <span className="text-[10px] text-neutral-500">
+                      Courier is assigned automatically from your ShipPrime default settings.
+                    </span>
+                  </div>
                   {ratesLoading ? (
-                    <div className="flex items-center gap-2 py-3 text-neutral-500">
+                    <div className="flex items-center gap-2 py-2 text-neutral-500">
                       <Loader2 className="h-4 w-4 animate-spin text-[#B88933]" />
-                      Fetching live ShipPrime courier rates...
+                      Checking shipping rate for this weight...
                     </div>
                   ) : ratesError ? (
                     <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-red-700">
@@ -911,68 +934,33 @@ export default function AdminOrdersPage() {
                     </p>
                   ) : courierRates.length === 0 ? (
                     <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-                      No courier rates returned for this pincode.
+                      No shipping rate returned for this pincode.
                     </p>
                   ) : (
-                    <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
-                      <label
-                        className={`flex cursor-pointer items-center justify-between rounded border px-3 py-2 ${
-                          selectedCourier === ""
-                            ? "border-[#C5A059] bg-[#FAF8F4]"
-                            : "border-[#E8E2D7]"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="shipprimeCourier"
-                            checked={selectedCourier === ""}
-                            onChange={() => setSelectedCourier("")}
-                            className="accent-[#B88933]"
-                          />
-                          <div>
-                            <p className="font-semibold text-[#141414]">
-                              Auto (Store Courier Priority)
-                            </p>
-                            <p className="text-[10px] text-neutral-500">
-                              Uses configured TPL priorities from Delivery &amp;
-                              ShipPrime settings
-                            </p>
-                          </div>
-                        </div>
-                      </label>
-                      {courierRates.map((c) => (
-                        <label
-                          key={c.courier}
-                          className={`flex cursor-pointer items-center justify-between rounded border px-3 py-2 ${
-                            selectedCourier === c.courier
-                              ? "border-[#C5A059] bg-[#FAF8F4]"
-                              : "border-[#E8E2D7]"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="radio"
-                              name="shipprimeCourier"
-                              checked={selectedCourier === c.courier}
-                              onChange={() => setSelectedCourier(c.courier)}
-                              className="accent-[#B88933]"
-                            />
-                            <div>
-                              <p className="font-semibold text-[#141414]">
-                                {c.courier}
-                              </p>
-                              <p className="text-[10px] text-neutral-500">
-                                Forward ₹{Math.round(c.forwardCharge)} • RTO ₹
-                                {Math.round(c.rtoCharge)}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="font-bold text-[#141414]">
-                            {formatINR(Math.round(c.totalCharge))}
-                          </span>
-                        </label>
-                      ))}
+                    <div className="rounded border border-[#E8E2D7] bg-[#FAF8F4] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-[#141414]">
+                          {(() => {
+                            const cheapest = courierRates
+                              .slice()
+                              .sort((a, b) => a.totalCharge - b.totalCharge)[0];
+                            return cheapest
+                              ? `Lowest estimated charge: ${formatINR(Math.round(cheapest.totalCharge))}`
+                              : "Rate estimate ready";
+                          })()}
+                        </p>
+                        <p className="text-[10px] text-neutral-500">
+                          {courierRates.length} rate option
+                          {courierRates.length === 1 ? "" : "s"} available • Exact courier assigned by ShipPrime on pack
+                        </p>
+                      </div>
+                      <span className="font-bold text-[#141414]">
+                        {formatINR(
+                          Math.round(
+                            Math.min(...courierRates.map((c) => c.totalCharge))
+                          )
+                        )}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1014,15 +1002,14 @@ export default function AdminOrdersPage() {
                 </button>
               )}
 
-              {shipOrder.labelUrl && (
-                <a
-                  href={shipOrder.labelUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+              {(shipOrder.awbCode || shipOrder.labelUrl) && (
+                <button
+                  type="button"
+                  onClick={() => setLabelOrder(shipOrder)}
                   className="inline-flex items-center gap-1.5 rounded bg-[#0E0E10] px-3.5 py-2 font-semibold text-[#D6B166] hover:bg-[#B88933] hover:text-white"
                 >
                   <Printer className="h-3.5 w-3.5" /> Print Shipping Label
-                </a>
+                </button>
               )}
 
               {(shipOrder.shipprimeOrderId || shipOrder.awbCode) && (

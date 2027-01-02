@@ -130,6 +130,8 @@ interface AdminStateContextValue {
       breadthCm: number;
       heightCm: number;
     };
+    usingDefaultWeight?: boolean;
+    missingWeightItems?: string[];
     serviceable: boolean;
     zone: string;
     minDays: number | null;
@@ -142,7 +144,6 @@ interface AdminStateContextValue {
     orderId: string,
     payload: {
       action: "create" | "pack" | "track" | "cancel";
-      courier?: string;
       weightGrams?: number;
       autoPack?: boolean;
     }

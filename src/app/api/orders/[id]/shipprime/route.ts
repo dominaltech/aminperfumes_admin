@@ -75,11 +75,15 @@ export async function GET(
     cfg
   );
 
+  const missingWeightItems = items
+    .filter((it) => !(it.variant?.weightGrams != null && Number(it.variant.weightGrams) > 0))
+    .map((it) => `${String(it.productName ?? "Item")} (${String(it.mlSize ?? "")})`);
+
   const overrideGrams = req.nextUrl.searchParams.get("weightGrams");
   const weightGrams =
     overrideGrams != null && Number(overrideGrams) >= 50
       ? Math.round(Number(overrideGrams))
-      : order.packageWeightKg != null
+      : order.awbCode && order.packageWeightKg != null
       ? Math.round(Number(order.packageWeightKg) * 1000)
       : computed.weightGrams;
 
@@ -88,7 +92,6 @@ export async function GET(
       pickupPincode: cfg.pickupAddress.pincode,
       deliveryPincode: deliveryPin,
       weightGrams,
-      preferredTpls: cfg.preferredTpls,
     });
 
     return NextResponse.json(
@@ -96,6 +99,8 @@ export async function GET(
         pickupPincode: cfg.pickupAddress.pincode,
         deliveryPincode: deliveryPin,
         parcel: { ...computed, weightGrams, weightKg: Number((weightGrams / 1000).toFixed(3)) },
+        usingDefaultWeight: missingWeightItems.length > 0,
+        missingWeightItems,
         serviceable: svc.serviceable,
         zone: svc.zone,
         minDays: svc.minDays,
@@ -133,7 +138,6 @@ export async function POST(
   const { id } = await context.params;
   const body = (await req.json()) as {
     action?: "create" | "pack" | "track" | "cancel";
-    courier?: string;
     weightGrams?: number;
     autoPack?: boolean;
   };
@@ -148,7 +152,6 @@ export async function POST(
     if (body.action === "create") {
       const result = await createShipprimeOrderForOrder(id, {
         weightGrams: body.weightGrams,
-        preferredTpls: body.courier ? [body.courier] : undefined,
         autoPack: body.autoPack,
       });
       await logAudit(auth.sub, "SHIPPRIME_CREATE", "Order", id, result);
@@ -157,7 +160,6 @@ export async function POST(
 
     if (body.action === "pack") {
       const result = await packShipprimeOrder(id, {
-        selectedCourier: body.courier,
         weightGrams: body.weightGrams,
       });
       await logAudit(auth.sub, "SHIPPRIME_PACK", "Order", id, result);

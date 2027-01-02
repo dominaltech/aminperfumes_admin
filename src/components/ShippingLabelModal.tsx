@@ -52,20 +52,69 @@ async function loadLogoDataUrl(): Promise<{
     const res = await fetch(`${window.location.origin}/Amin_Perfumes_logo.png`);
     if (!res.ok) return null;
     const blob = await res.blob();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
+    const rawDataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ""));
       reader.onerror = () => reject(new Error("read failed"));
       reader.readAsDataURL(blob);
     });
-    const aspect = await new Promise<number>((resolve) => {
+    return await new Promise<{ dataUrl: string; aspect: number }>((resolve) => {
       const img = new Image();
-      img.onload = () =>
-        resolve(img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 2);
-      img.onerror = () => resolve(2);
-      img.src = dataUrl;
+      img.onload = () => {
+        const w = img.naturalWidth || 400;
+        const h = img.naturalHeight || 200;
+        const aspect = h > 0 ? w / h : 2;
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve({ dataUrl: rawDataUrl, aspect });
+            return;
+          }
+          // Solid white base so transparent pixels never turn dark gray
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          // Slight multi-pass draw thickens hairlines so thermal prints stay bold & dark
+          ctx.drawImage(img, 0, 0, w, h);
+          ctx.globalAlpha = 0.45;
+          ctx.drawImage(img, 0.7, 0, w, h);
+          ctx.drawImage(img, -0.7, 0, w, h);
+          ctx.drawImage(img, 0, 0.7, w, h);
+          ctx.drawImage(img, 0, -0.7, w, h);
+          ctx.globalAlpha = 1;
+
+          const imageData = ctx.getImageData(0, 0, w, h);
+          const d = imageData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            if (lum < 210) {
+              d[i] = 0;
+              d[i + 1] = 0;
+              d[i + 2] = 0;
+              d[i + 3] = 255;
+            } else if (lum < 238) {
+              d[i] = 0;
+              d[i + 1] = 0;
+              d[i + 2] = 0;
+              d[i + 3] = Math.round(((238 - lum) / 28) * 255);
+            } else {
+              d[i] = 0;
+              d[i + 1] = 0;
+              d[i + 2] = 0;
+              d[i + 3] = 0;
+            }
+          }
+          ctx.putImageData(imageData, 0, 0);
+          resolve({ dataUrl: canvas.toDataURL("image/png"), aspect });
+        } catch {
+          resolve({ dataUrl: rawDataUrl, aspect });
+        }
+      };
+      img.onerror = () => resolve({ dataUrl: rawDataUrl, aspect: 2 });
+      img.src = rawDataUrl;
     });
-    return { dataUrl, aspect };
   } catch {
     return null;
   }
@@ -148,77 +197,81 @@ export function ShippingLabelModal({
   @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    width: 80mm;
+    width: 100%;
+    max-width: 80mm;
     background: #fff;
     color: #000;
     font-family: Arial, Helvetica, sans-serif;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  body { padding: 2mm 4mm; }
+  body { padding: 1mm; }
   .label {
-    width: 72mm;
+    width: 100%;
     margin: 0 auto;
-    border: 1.5px solid #000;
-    padding: 2.5mm;
-    font-size: 9px;
-    line-height: 1.32;
+    border: 2px solid #000;
+    padding: 3mm 2.8mm;
+    font-size: 11.5px;
+    line-height: 1.38;
   }
   .center { text-align: center; }
   .logo {
     display: block;
-    max-width: 34mm;
-    max-height: 13mm;
+    max-width: 56mm;
+    max-height: 22mm;
     width: auto;
     height: auto;
-    margin: 0 auto 1.5mm auto;
+    margin: 0 auto 2mm auto;
     object-fit: contain;
+    background: transparent;
   }
-  .divider { border-top: 1px solid #000; margin: 2mm 0; }
+  .divider { border-top: 1.5px solid #000; margin: 2.5mm 0; }
   .section-title {
-    font-size: 7.5px;
+    font-size: 9.5px;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    margin-bottom: 0.8mm;
+    margin-bottom: 1mm;
   }
-  .recipient-name { font-size: 11px; font-weight: 700; margin-bottom: 0.5mm; }
+  .recipient-name { font-size: 15px; font-weight: 700; margin-bottom: 0.8mm; }
   .bold { font-weight: 700; }
   .mode-bar {
     background: #000;
     color: #fff;
     text-align: center;
-    padding: 1.5mm 2mm;
-    font-size: 10.5px;
+    padding: 2mm 2.5mm;
+    font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    margin: 1.5mm 0;
+    letter-spacing: 0.05em;
+    margin: 2mm 0;
+    border-radius: 1.6mm;
   }
   .cod-collect {
-    font-size: 9.5px;
+    font-size: 12.5px;
     font-weight: 700;
     text-align: center;
-    border: 1px solid #000;
-    padding: 1mm;
-    margin-bottom: 1.5mm;
+    border: 1.5px solid #000;
+    padding: 1.5mm;
+    margin-bottom: 2mm;
+    border-radius: 1.2mm;
   }
   .meta-row {
     display: flex;
     justify-content: space-between;
-    font-size: 8.5px;
+    font-size: 11px;
     gap: 2mm;
-    margin: 0.4mm 0;
+    margin: 0.7mm 0;
   }
   .barcode-img {
     display: block;
     width: 100%;
-    max-width: 65mm;
+    max-width: 100%;
     height: auto;
-    margin: 1.5mm auto 0.5mm auto;
+    margin: 2mm auto 0.8mm auto;
   }
   .awb-text {
     font-family: "Courier New", Courier, monospace;
-    font-size: 10px;
+    font-size: 13px;
     font-weight: 700;
     text-align: center;
     letter-spacing: 0.06em;
@@ -227,15 +280,15 @@ export function ShippingLabelModal({
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 3mm;
-    margin-top: 1mm;
+    gap: 4mm;
+    margin-top: 1.8mm;
   }
-  .qr-img { width: 18mm; height: 18mm; display: block; }
-  .courier-box { text-align: left; font-size: 8.5px; line-height: 1.35; }
-  .footer { text-align: center; font-size: 7.8px; line-height: 1.35; }
+  .qr-img { width: 24mm; height: 24mm; display: block; }
+  .courier-box { text-align: left; font-size: 11px; line-height: 1.4; }
+  .footer { text-align: center; font-size: 10px; line-height: 1.4; }
   @media print {
-    html, body { width: 80mm; margin: 0; padding: 1.5mm 4mm; }
-    .label { width: 72mm; }
+    html, body { width: 100%; max-width: 80mm; margin: 0; padding: 1mm; }
+    .label { width: 100%; }
   }
 </style>
 </head>
@@ -254,7 +307,7 @@ export function ShippingLabelModal({
       <div class="recipient-name">${escapeHtml(order.customerName || "Customer")}</div>
       <div>${escapeHtml(line1)}</div>
       <div class="bold">${escapeHtml(cityStatePin)}</div>
-      <div class="bold" style="margin-top:0.8mm;font-size:9.5px;">Mobile: ${escapeHtml(order.customerPhone || "")}</div>
+      <div class="bold" style="margin-top:1mm;font-size:12px;">Mobile: ${escapeHtml(order.customerPhone || "")}</div>
     </div>
 
     <div class="divider"></div>
@@ -282,8 +335,8 @@ export function ShippingLabelModal({
             <img src="${assets.qrDataUrl}" alt="AWB QR" class="qr-img" />
             <div class="courier-box">
               <div class="section-title" style="margin-bottom:0.3mm;">Courier</div>
-              <div class="bold" style="font-size:10px;">${escapeHtml(courierName)}</div>
-              <div style="font-family:'Courier New',monospace;font-size:8px;font-weight:700;">${escapeHtml(awb)}</div>
+              <div class="bold" style="font-size:13px;">${escapeHtml(courierName)}</div>
+              <div style="font-family:'Courier New',monospace;font-size:10px;font-weight:700;">${escapeHtml(awb)}</div>
             </div>
           </div>`
         : ""
@@ -291,7 +344,7 @@ export function ShippingLabelModal({
 
     <div class="divider"></div>
 
-    <div style="font-size:8px;">
+    <div style="font-size:10.5px;">
       <div class="section-title">Shipped By <span style="font-weight:400;font-style:italic;text-transform:none;">(If undelivered, return to)</span></div>
       <div class="bold">${escapeHtml(senderName)}</div>
       <div>${escapeHtml(senderAddr1)}</div>
@@ -319,19 +372,19 @@ export function ShippingLabelModal({
   const render80mmPdf = async () => {
     const assets = await buildLabelAssets();
     const pageW = 80;
-    const marginX = 4;
-    const boxPad = 2.5;
-    const innerW = pageW - marginX * 2 - boxPad * 2; // 67mm inside border
+    const marginX = 1.2;
+    const boxPad = 2.6;
+    const innerW = pageW - marginX * 2 - boxPad * 2; // 72.4mm inside border (fills 80mm roll)
     const leftX = marginX + boxPad;
 
     const drawDocument = (doc: jsPDF, pageH: number): number => {
-      let y = 3.5;
+      let y = 2.5;
 
       // Logo header
       y += 2;
       if (assets.logo) {
-        const logoH = 11;
-        const logoW = Math.min(34, logoH * assets.logo.aspect);
+        const logoH = 19;
+        const logoW = Math.min(54, logoH * assets.logo.aspect);
         const drawH = logoW / Math.max(0.2, assets.logo.aspect);
         doc.addImage(
           assets.logo.dataUrl,
@@ -341,45 +394,45 @@ export function ShippingLabelModal({
           logoW,
           drawH
         );
-        y += drawH + 2.2;
+        y += drawH + 2.8;
       } else {
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(12);
-        doc.text(senderName, pageW / 2, y + 4, { align: "center" });
-        y += 6.5;
+        doc.setFontSize(15);
+        doc.text(senderName, pageW / 2, y + 5, { align: "center" });
+        y += 8;
       }
 
       const drawDivider = () => {
         doc.setDrawColor(0);
-        doc.setLineWidth(0.35);
+        doc.setLineWidth(0.45);
         doc.line(marginX, y, pageW - marginX, y);
-        y += 2.6;
+        y += 3.4;
       };
 
       drawDivider();
 
       // Ship To
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.8);
+      doc.setFontSize(8.4);
       doc.text("SHIP TO", leftX, y);
-      y += 3.4;
+      y += 4.4;
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(9.5);
+      doc.setFontSize(12.5);
       const nameLines = doc.splitTextToSize(
         String(order.customerName || "Customer"),
         innerW
       ) as string[];
       doc.text(nameLines, leftX, y);
-      y += nameLines.length * 3.8;
+      y += nameLines.length * 5;
 
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
+      doc.setFontSize(10.2);
       const fullAddr = [addr.line1, addr.line2].filter(Boolean).join(", ");
       if (fullAddr) {
         const addrLines = doc.splitTextToSize(fullAddr, innerW) as string[];
         doc.text(addrLines, leftX, y);
-        y += addrLines.length * 3.3;
+        y += addrLines.length * 4.3;
       }
 
       const cityStatePin = [addr.city, addr.state]
@@ -387,131 +440,132 @@ export function ShippingLabelModal({
         .join(", ")
         .concat(addr.pincode ? ` - ${addr.pincode}` : "");
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.2);
+      doc.setFontSize(10.5);
       const cityLines = doc.splitTextToSize(cityStatePin, innerW) as string[];
       doc.text(cityLines, leftX, y);
-      y += cityLines.length * 3.4;
+      y += cityLines.length * 4.4;
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.text(`Mobile: ${order.customerPhone || ""}`, leftX, y + 0.5);
-      y += 4;
+      doc.setFontSize(11);
+      doc.text(`Mobile: ${order.customerPhone || ""}`, leftX, y + 0.6);
+      y += 5.2;
 
       drawDivider();
 
       // COD / PREPAID banner
       doc.setFillColor(0, 0, 0);
-      doc.rect(leftX, y - 0.5, innerW, 6.2, "F");
+      doc.roundedRect(leftX, y - 0.5, innerW, 8.2, 1.5, 1.5, "F");
       doc.setTextColor(255, 255, 255);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(9.2);
-      doc.text(isCod ? "CASH ON DELIVERY" : "PREPAID", pageW / 2, y + 3.8, {
+      doc.setFontSize(12.5);
+      doc.text(isCod ? "CASH ON DELIVERY" : "PREPAID", pageW / 2, y + 5.1, {
         align: "center",
       });
       doc.setTextColor(0, 0, 0);
-      y += 7.8;
+      y += 10.4;
 
       if (isCod) {
         doc.setDrawColor(0);
-        doc.setLineWidth(0.3);
-        doc.rect(leftX, y - 0.5, innerW, 5.2);
+        doc.setLineWidth(0.4);
+        doc.roundedRect(leftX, y - 0.5, innerW, 6.8, 1.2, 1.2, "S");
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(8.5);
+        doc.setFontSize(10.8);
         doc.text(
           `Amount To Collect: INR ${codAmount.toFixed(2)}`,
           pageW / 2,
-          y + 3.2,
+          y + 4.1,
           { align: "center" }
         );
-        y += 7;
+        y += 9;
       }
 
       // Order Meta
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.4);
-      doc.text(`Order: ${order.orderNo}`, leftX, y + 0.5);
-      doc.text(`Wt: ${weightKg} kg`, pageW - marginX - boxPad, y + 0.5, {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.2);
+      doc.text(`Order: ${order.orderNo}`, leftX, y + 0.6);
+      doc.text(`Wt: ${weightKg} kg`, pageW - marginX - boxPad, y + 0.6, {
         align: "right",
       });
-      y += 3.5;
-      doc.text(`Date: ${formatDateIST(order.createdAt)}`, leftX, y + 0.5);
-      y += 3.5;
+      y += 4.5;
+      doc.setFont("helvetica", "normal");
+      doc.text(`Date: ${formatDateIST(order.createdAt)}`, leftX, y + 0.6);
+      y += 4.4;
 
       // Full-width Barcode
       if (assets.barcode) {
         const bcW = innerW;
         const bcH = Math.min(
-          15,
+          18,
           bcW * (assets.barcode.height / Math.max(1, assets.barcode.width))
         );
         doc.addImage(assets.barcode.dataUrl, "PNG", leftX, y, bcW, bcH);
-        y += bcH + 2.8;
+        y += bcH + 3.6;
       }
 
       if (awb) {
         doc.setFont("courier", "bold");
-        doc.setFontSize(9);
+        doc.setFontSize(11.5);
         doc.text(awb, pageW / 2, y, { align: "center" });
-        y += 3.5;
+        y += 4.5;
       }
 
       // QR + Courier row
       if (assets.qrDataUrl) {
-        const qrSize = 18;
-        const qrX = leftX + 7;
+        const qrSize = 24;
+        const qrX = leftX + 3;
         doc.addImage(assets.qrDataUrl, "PNG", qrX, y, qrSize, qrSize);
 
-        const infoX = qrX + qrSize + 4;
+        const infoX = qrX + qrSize + 4.5;
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.5);
-        doc.text("COURIER PARTNER", infoX, y + 5.5);
-        doc.setFontSize(9.5);
-        doc.text(courierName, infoX, y + 9.5);
+        doc.setFontSize(8);
+        doc.text("COURIER PARTNER", infoX, y + 7.5);
+        doc.setFontSize(12.5);
+        doc.text(courierName, infoX, y + 12.8);
         doc.setFont("courier", "bold");
-        doc.setFontSize(7.2);
-        doc.text(awb, infoX, y + 13);
-        y += qrSize + 2.8;
+        doc.setFontSize(9.5);
+        doc.text(awb, infoX, y + 17.2);
+        y += qrSize + 3.6;
       }
 
       drawDivider();
 
       // Return Address
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.8);
+      doc.setFontSize(8.4);
       doc.text("SHIPPED BY (If undelivered, return to)", leftX, y);
-      y += 3.3;
-      doc.setFontSize(7.8);
+      y += 4.2;
+      doc.setFontSize(10.2);
       doc.text(senderName, leftX, y);
-      y += 3.1;
+      y += 4;
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.2);
+      doc.setFontSize(9.4);
       const sAddrLines = doc.splitTextToSize(senderAddr1, innerW) as string[];
       doc.text(sAddrLines, leftX, y);
-      y += sAddrLines.length * 3;
+      y += sAddrLines.length * 4;
       doc.text(`${senderCityState} - ${senderPin}`, leftX, y);
-      y += 3.6;
+      y += 4.6;
 
       drawDivider();
 
       // Footer
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
+      doc.setFontSize(9);
       doc.text("For Support Contact", pageW / 2, y, { align: "center" });
-      y += 3;
+      y += 4;
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(6.7);
+      doc.setFontSize(8.6);
       doc.text(`${supportPhone}  |  ${supportEmail}`, pageW / 2, y, {
         align: "center",
       });
-      y += 3.5;
+      y += 4;
 
       // Outer border drawn cleanly on exact content height
-      const boxBottom = pageH > 0 ? pageH - 2.5 : y;
+      const boxBottom = pageH > 0 ? pageH - 1.2 : y;
       doc.setDrawColor(0);
-      doc.setLineWidth(0.5);
-      doc.rect(marginX, 2.5, pageW - marginX * 2, Math.max(20, boxBottom - 2.5));
+      doc.setLineWidth(0.6);
+      doc.rect(marginX, 1.2, pageW - marginX * 2, Math.max(20, boxBottom - 1.2));
 
-      return y + 2.5;
+      return y + 1.5;
     };
 
     // Pass 1: measure exact required height for tight 80mm thermal roll output
@@ -556,7 +610,7 @@ export function ShippingLabelModal({
   };
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <div className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
       <div className="w-full max-w-md rounded-xl bg-white p-6 text-xs shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#E8E2D7] pb-3">
           <div>
