@@ -1,9 +1,75 @@
 "use client";
 
-import React from "react";
-import { ExternalLink, Printer, Truck, X } from "lucide-react";
+import React, { useState } from "react";
+import { Download, ExternalLink, Loader2, Printer, Truck, X } from "lucide-react";
+import JsBarcode from "jsbarcode";
+import { jsPDF } from "jspdf";
+import QRCode from "qrcode";
 import { OnlineOrder, ShopSettings } from "@/lib/types";
 import { formatDateIST } from "@/lib/format";
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function generateBarcodeDataUrl(text: string): {
+  dataUrl: string;
+  width: number;
+  height: number;
+} | null {
+  if (!text.trim()) return null;
+  try {
+    const canvas = document.createElement("canvas");
+    JsBarcode(canvas, text.trim(), {
+      format: "CODE128",
+      width: 2.2,
+      height: 54,
+      displayValue: false,
+      margin: 4,
+      background: "#ffffff",
+      lineColor: "#000000",
+    });
+    return {
+      dataUrl: canvas.toDataURL("image/png"),
+      width: canvas.width,
+      height: canvas.height,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function loadLogoDataUrl(): Promise<{
+  dataUrl: string;
+  aspect: number;
+} | null> {
+  try {
+    const res = await fetch(`${window.location.origin}/Amin_Perfumes_logo.png`);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("read failed"));
+      reader.readAsDataURL(blob);
+    });
+    const aspect = await new Promise<number>((resolve) => {
+      const img = new Image();
+      img.onload = () =>
+        resolve(img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 2);
+      img.onerror = () => resolve(2);
+      img.src = dataUrl;
+    });
+    return { dataUrl, aspect };
+  } catch {
+    return null;
+  }
+}
 
 export function ShippingLabelModal({
   order,
@@ -16,6 +82,9 @@ export function ShippingLabelModal({
   onClose: () => void;
   onOpenShipModal: (ord: OnlineOrder) => void;
 }) {
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [printing, setPrinting] = useState(false);
+
   const isCod =
     order.paymentMode === "COD" || order.paymentMode === "PARTIAL_COD";
   const codAmount = Math.max(
@@ -24,147 +93,466 @@ export function ShippingLabelModal({
   );
   const weightKg = ((order.packageWeightKg ?? 0.4) || 0.4).toFixed(2);
   const awb = (order.awbCode ?? "").trim();
-  const barcodeUrl = awb
-    ? `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(
-        awb
-      )}&scale=2&height=14`
-    : "";
-  const qrUrl = awb
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
-        awb
-      )}`
-    : "";
+  const courierName = (order.courierName || "COURIER").trim().toUpperCase();
+  const supportPhone = settings?.phone || "+91 7020754990";
+  const supportEmail =
+    !settings?.email ||
+    ["concierge@aminperfumes.in", "aminperfumesin@gmail.com"].includes(
+      settings.email.trim().toLowerCase()
+    )
+      ? "support@aminperfumes.in"
+      : settings.email;
+  const senderName = settings?.shopName || "AMiN PERFUMES";
+  const senderAddr1 =
+    settings?.shipprimePickupAddress1 ||
+    settings?.address ||
+    "Shop No.5, Rahat Central Park, Kidwai Chowk";
+  const senderCityState = `${settings?.shipprimePickupCity || "Solapur"}, ${
+    settings?.shipprimePickupState || "Maharashtra"
+  }`;
+  const senderPin = settings?.shipprimePickupPincode || "413001";
+  const addr = order.address ?? {};
 
-  const buildBrandedLabelHtml = () => {
-    const addr = order.address ?? {};
+  const buildLabelAssets = async () => {
+    const [logo, qrDataUrl] = await Promise.all([
+      loadLogoDataUrl(),
+      awb
+        ? QRCode.toDataURL(awb, {
+            margin: 1,
+            width: 180,
+            color: { dark: "#000000", light: "#ffffff" },
+          }).catch(() => "")
+        : Promise.resolve(""),
+    ]);
+    const barcode = generateBarcodeDataUrl(awb);
+    return { logo, barcode, qrDataUrl };
+  };
+
+  const build80mmLabelHtml = (assets: {
+    logo: { dataUrl: string; aspect: number } | null;
+    barcode: { dataUrl: string; width: number; height: number } | null;
+    qrDataUrl: string;
+  }) => {
+    const line1 = [addr.line1, addr.line2].filter(Boolean).join(", ");
+    const cityStatePin = [addr.city, addr.state]
+      .filter(Boolean)
+      .join(", ")
+      .concat(addr.pincode ? ` - ${addr.pincode}` : "");
+
     return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Label-${awb || order.orderNo}</title>
+<title>Label-${escapeHtml(awb || order.orderNo)}</title>
 <style>
+  @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; padding: 12px; }
-  .label { width: 100%; max-width: 390px; margin: 0 auto; border: 2px solid #000; padding: 12px; font-size: 11px; line-height: 1.35; }
-  .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-  .divider { border-top: 1.5px solid #000; margin: 10px 0; }
-  .logo { max-width: 110px; max-height: 60px; height: auto; object-fit: contain; }
-  .title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  html, body {
+    width: 80mm;
+    background: #fff;
+    color: #000;
+    font-family: Arial, Helvetica, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body { padding: 2mm 4mm; }
+  .label {
+    width: 72mm;
+    margin: 0 auto;
+    border: 1.5px solid #000;
+    padding: 2.5mm;
+    font-size: 9px;
+    line-height: 1.32;
+  }
+  .center { text-align: center; }
+  .logo {
+    display: block;
+    max-width: 34mm;
+    max-height: 13mm;
+    width: auto;
+    height: auto;
+    margin: 0 auto 1.5mm auto;
+    object-fit: contain;
+  }
+  .divider { border-top: 1px solid #000; margin: 2mm 0; }
+  .section-title {
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.8mm;
+  }
+  .recipient-name { font-size: 11px; font-weight: 700; margin-bottom: 0.5mm; }
   .bold { font-weight: 700; }
-  .footer { text-align: center; font-size: 9.5px; line-height: 1.4; }
-  .barcode { max-width: 210px; height: auto; display: block; margin-top: 6px; }
-  .qr { width: 105px; height: 105px; display: block; margin-left: auto; }
-  @media print { body { padding: 0; } .label { max-width: 100%; border: 2px solid #000; } }
+  .mode-bar {
+    background: #000;
+    color: #fff;
+    text-align: center;
+    padding: 1.5mm 2mm;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin: 1.5mm 0;
+  }
+  .cod-collect {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-align: center;
+    border: 1px solid #000;
+    padding: 1mm;
+    margin-bottom: 1.5mm;
+  }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.5px;
+    gap: 2mm;
+    margin: 0.4mm 0;
+  }
+  .barcode-img {
+    display: block;
+    width: 100%;
+    max-width: 65mm;
+    height: auto;
+    margin: 1.5mm auto 0.5mm auto;
+  }
+  .awb-text {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.06em;
+  }
+  .qr-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3mm;
+    margin-top: 1mm;
+  }
+  .qr-img { width: 18mm; height: 18mm; display: block; }
+  .courier-box { text-align: left; font-size: 8.5px; line-height: 1.35; }
+  .footer { text-align: center; font-size: 7.8px; line-height: 1.35; }
+  @media print {
+    html, body { width: 80mm; margin: 0; padding: 1.5mm 4mm; }
+    .label { width: 72mm; }
+  }
 </style>
 </head>
 <body>
   <div class="label">
-    <div class="row">
-      <div style="flex:1">
-        <div class="bold" style="font-size:12px;margin-bottom:4px;">Shipped To</div>
-        <div class="bold" style="font-size:12px;">${order.customerName || "Customer"}</div>
-        <div>${addr.line1 || ""}${addr.line2 ? `, ${addr.line2}` : ""}</div>
-        <div>${addr.city || ""}${addr.state ? `, ${addr.state}` : ""}</div>
-        <div>${addr.pincode || ""}</div>
-        <div class="bold" style="margin-top:4px;">Mobile: ${order.customerPhone || ""}</div>
-      </div>
-      <div>
-        <img src="${window.location.origin}/Amin_Perfumes_logo.png" alt="AMiN PERFUMES" class="logo" />
-      </div>
+    ${
+      assets.logo
+        ? `<img src="${assets.logo.dataUrl}" alt="${escapeHtml(senderName)}" class="logo" />`
+        : `<div class="center bold" style="font-size:13px;letter-spacing:0.12em;">${escapeHtml(senderName)}</div>`
+    }
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-title">Ship To</div>
+      <div class="recipient-name">${escapeHtml(order.customerName || "Customer")}</div>
+      <div>${escapeHtml(line1)}</div>
+      <div class="bold">${escapeHtml(cityStatePin)}</div>
+      <div class="bold" style="margin-top:0.8mm;font-size:9.5px;">Mobile: ${escapeHtml(order.customerPhone || "")}</div>
     </div>
 
     <div class="divider"></div>
 
-    <div class="row">
-      <div style="flex:1">
-        <div class="title">${isCod ? "CASH ON DELIVERY" : "PREPAID"}</div>
-        ${
-          isCod
-            ? `<div class="bold" style="font-size:11.5px;margin-bottom:2px;">Amount To Collect: INR ${codAmount.toFixed(
-                2
-              )}</div>`
-            : ""
-        }
-        <div>Order Date: ${formatDateIST(order.createdAt)}</div>
-        <div>Weight: ${weightKg} kg</div>
-        ${barcodeUrl ? `<img src="${barcodeUrl}" alt="AWB Barcode" class="barcode" />` : ""}
-        <div class="bold" style="margin-top:4px;">Order: ${order.orderNo}</div>
-      </div>
-      <div style="text-align:center">
-        ${qrUrl ? `<img src="${qrUrl}" alt="AWB QR" class="qr" />` : ""}
-        <div class="bold" style="font-size:11px;margin-top:4px;">${order.courierName || "COURIER"}</div>
-        <div style="font-family:monospace;font-size:10px;font-weight:700;">${awb}</div>
-      </div>
-    </div>
+    <div class="mode-bar">${isCod ? "CASH ON DELIVERY" : "PREPAID"}</div>
+    ${
+      isCod
+        ? `<div class="cod-collect">Collect: INR ${codAmount.toFixed(2)}</div>`
+        : ""
+    }
+
+    <div class="meta-row"><span><strong>Order:</strong> ${escapeHtml(order.orderNo)}</span><span><strong>Wt:</strong> ${weightKg} kg</span></div>
+    <div class="meta-row"><span><strong>Date:</strong> ${escapeHtml(formatDateIST(order.createdAt))}</span></div>
+
+    ${
+      assets.barcode
+        ? `<img src="${assets.barcode.dataUrl}" alt="AWB Barcode" class="barcode-img" />`
+        : ""
+    }
+    ${awb ? `<div class="awb-text">${escapeHtml(awb)}</div>` : ""}
+
+    ${
+      assets.qrDataUrl
+        ? `<div class="qr-row">
+            <img src="${assets.qrDataUrl}" alt="AWB QR" class="qr-img" />
+            <div class="courier-box">
+              <div class="section-title" style="margin-bottom:0.3mm;">Courier</div>
+              <div class="bold" style="font-size:10px;">${escapeHtml(courierName)}</div>
+              <div style="font-family:'Courier New',monospace;font-size:8px;font-weight:700;">${escapeHtml(awb)}</div>
+            </div>
+          </div>`
+        : ""
+    }
 
     <div class="divider"></div>
 
-    <div class="row" style="align-items:center">
-      <div style="flex:1">
-        <div class="bold">Shipped By</div>
-        <div style="font-style:italic;font-size:10px;">(If undelivered, return to)</div>
-        <div class="bold" style="margin-top:2px;">${settings?.shopName || "AMiN PERFUMES"}</div>
-        <div>${settings?.shipprimePickupAddress1 || settings?.address || ""}</div>
-        <div>${settings?.shipprimePickupCity || "Solapur"}, ${settings?.shipprimePickupState || "Maharashtra"}</div>
-        <div>${settings?.shipprimePickupPincode || "413001"}</div>
-      </div>
-      <div style="text-align:center">
-        ${barcodeUrl ? `<img src="${barcodeUrl}" alt="AWB Barcode" style="max-width:140px;height:auto;display:block;" />` : ""}
-        <div style="font-family:monospace;font-size:9.5px;font-weight:700;margin-top:2px;">${awb}</div>
-      </div>
+    <div style="font-size:8px;">
+      <div class="section-title">Shipped By <span style="font-weight:400;font-style:italic;text-transform:none;">(If undelivered, return to)</span></div>
+      <div class="bold">${escapeHtml(senderName)}</div>
+      <div>${escapeHtml(senderAddr1)}</div>
+      <div>${escapeHtml(senderCityState)} - ${escapeHtml(senderPin)}</div>
     </div>
 
     <div class="divider"></div>
 
     <div class="footer">
-      <div class="bold">For Support Contact:</div>
-      <div>Phone: ${settings?.phone || "+917020754990"}</div>
-      <div>Email: ${!settings?.email || ["concierge@aminperfumes.in", "aminperfumesin@gmail.com"].includes(settings.email.trim().toLowerCase()) ? "support@aminperfumes.in" : settings.email}</div>
+      <div class="bold">For Support Contact</div>
+      <div>${escapeHtml(supportPhone)} | ${escapeHtml(supportEmail)}</div>
     </div>
   </div>
   <script>
     (function() {
-      var imgs = Array.prototype.slice.call(document.images);
-      var loaded = 0;
-      var done = function() { setTimeout(function() { window.print(); }, 250); };
-      if (imgs.length === 0) return done();
-      imgs.forEach(function(img) {
-        if (img.complete) {
-          loaded++;
-          if (loaded === imgs.length) done();
-        } else {
-          img.onload = img.onerror = function() {
-            loaded++;
-            if (loaded === imgs.length) done();
-          };
-        }
-      });
+      var done = function() { setTimeout(function() { window.print(); }, 180); };
+      if (document.readyState === "complete") done();
+      else window.onload = done;
     })();
   </script>
 </body>
 </html>`;
   };
 
-  const handlePrintBrandedLabel = () => {
-    const win = window.open("", "_blank", "width=460,height=720");
-    if (!win) return;
-    win.document.open();
-    win.document.write(buildBrandedLabelHtml());
-    win.document.close();
+  const render80mmPdf = async () => {
+    const assets = await buildLabelAssets();
+    const pageW = 80;
+    const marginX = 4;
+    const boxPad = 2.5;
+    const innerW = pageW - marginX * 2 - boxPad * 2; // 67mm inside border
+    const leftX = marginX + boxPad;
+
+    const drawDocument = (doc: jsPDF, pageH: number): number => {
+      let y = 3.5;
+
+      // Logo header
+      y += 2;
+      if (assets.logo) {
+        const logoH = 11;
+        const logoW = Math.min(34, logoH * assets.logo.aspect);
+        const drawH = logoW / Math.max(0.2, assets.logo.aspect);
+        doc.addImage(
+          assets.logo.dataUrl,
+          "PNG",
+          (pageW - logoW) / 2,
+          y,
+          logoW,
+          drawH
+        );
+        y += drawH + 2.2;
+      } else {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.text(senderName, pageW / 2, y + 4, { align: "center" });
+        y += 6.5;
+      }
+
+      const drawDivider = () => {
+        doc.setDrawColor(0);
+        doc.setLineWidth(0.35);
+        doc.line(marginX, y, pageW - marginX, y);
+        y += 2.6;
+      };
+
+      drawDivider();
+
+      // Ship To
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.8);
+      doc.text("SHIP TO", leftX, y);
+      y += 3.4;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      const nameLines = doc.splitTextToSize(
+        String(order.customerName || "Customer"),
+        innerW
+      ) as string[];
+      doc.text(nameLines, leftX, y);
+      y += nameLines.length * 3.8;
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      const fullAddr = [addr.line1, addr.line2].filter(Boolean).join(", ");
+      if (fullAddr) {
+        const addrLines = doc.splitTextToSize(fullAddr, innerW) as string[];
+        doc.text(addrLines, leftX, y);
+        y += addrLines.length * 3.3;
+      }
+
+      const cityStatePin = [addr.city, addr.state]
+        .filter(Boolean)
+        .join(", ")
+        .concat(addr.pincode ? ` - ${addr.pincode}` : "");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.2);
+      const cityLines = doc.splitTextToSize(cityStatePin, innerW) as string[];
+      doc.text(cityLines, leftX, y);
+      y += cityLines.length * 3.4;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.text(`Mobile: ${order.customerPhone || ""}`, leftX, y + 0.5);
+      y += 4;
+
+      drawDivider();
+
+      // COD / PREPAID banner
+      doc.setFillColor(0, 0, 0);
+      doc.rect(leftX, y - 0.5, innerW, 6.2, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.2);
+      doc.text(isCod ? "CASH ON DELIVERY" : "PREPAID", pageW / 2, y + 3.8, {
+        align: "center",
+      });
+      doc.setTextColor(0, 0, 0);
+      y += 7.8;
+
+      if (isCod) {
+        doc.setDrawColor(0);
+        doc.setLineWidth(0.3);
+        doc.rect(leftX, y - 0.5, innerW, 5.2);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.text(
+          `Amount To Collect: INR ${codAmount.toFixed(2)}`,
+          pageW / 2,
+          y + 3.2,
+          { align: "center" }
+        );
+        y += 7;
+      }
+
+      // Order Meta
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.4);
+      doc.text(`Order: ${order.orderNo}`, leftX, y + 0.5);
+      doc.text(`Wt: ${weightKg} kg`, pageW - marginX - boxPad, y + 0.5, {
+        align: "right",
+      });
+      y += 3.5;
+      doc.text(`Date: ${formatDateIST(order.createdAt)}`, leftX, y + 0.5);
+      y += 3.5;
+
+      // Full-width Barcode
+      if (assets.barcode) {
+        const bcW = innerW;
+        const bcH = Math.min(
+          15,
+          bcW * (assets.barcode.height / Math.max(1, assets.barcode.width))
+        );
+        doc.addImage(assets.barcode.dataUrl, "PNG", leftX, y, bcW, bcH);
+        y += bcH + 2.8;
+      }
+
+      if (awb) {
+        doc.setFont("courier", "bold");
+        doc.setFontSize(9);
+        doc.text(awb, pageW / 2, y, { align: "center" });
+        y += 3.5;
+      }
+
+      // QR + Courier row
+      if (assets.qrDataUrl) {
+        const qrSize = 18;
+        const qrX = leftX + 7;
+        doc.addImage(assets.qrDataUrl, "PNG", qrX, y, qrSize, qrSize);
+
+        const infoX = qrX + qrSize + 4;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.5);
+        doc.text("COURIER PARTNER", infoX, y + 5.5);
+        doc.setFontSize(9.5);
+        doc.text(courierName, infoX, y + 9.5);
+        doc.setFont("courier", "bold");
+        doc.setFontSize(7.2);
+        doc.text(awb, infoX, y + 13);
+        y += qrSize + 2.8;
+      }
+
+      drawDivider();
+
+      // Return Address
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.8);
+      doc.text("SHIPPED BY (If undelivered, return to)", leftX, y);
+      y += 3.3;
+      doc.setFontSize(7.8);
+      doc.text(senderName, leftX, y);
+      y += 3.1;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.2);
+      const sAddrLines = doc.splitTextToSize(senderAddr1, innerW) as string[];
+      doc.text(sAddrLines, leftX, y);
+      y += sAddrLines.length * 3;
+      doc.text(`${senderCityState} - ${senderPin}`, leftX, y);
+      y += 3.6;
+
+      drawDivider();
+
+      // Footer
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
+      doc.text("For Support Contact", pageW / 2, y, { align: "center" });
+      y += 3;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.7);
+      doc.text(`${supportPhone}  |  ${supportEmail}`, pageW / 2, y, {
+        align: "center",
+      });
+      y += 3.5;
+
+      // Outer border drawn cleanly on exact content height
+      const boxBottom = pageH > 0 ? pageH - 2.5 : y;
+      doc.setDrawColor(0);
+      doc.setLineWidth(0.5);
+      doc.rect(marginX, 2.5, pageW - marginX * 2, Math.max(20, boxBottom - 2.5));
+
+      return y + 2.5;
+    };
+
+    // Pass 1: measure exact required height for tight 80mm thermal roll output
+    const probe = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: [pageW, 300],
+    });
+    const exactHeight = Math.max(105, Math.ceil(drawDocument(probe, 0)));
+
+    // Pass 2: render final crisp exact-size 80mm PDF
+    const pdf = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: [pageW, exactHeight],
+    });
+    drawDocument(pdf, exactHeight);
+    pdf.save(`label-${awb || order.orderNo}.pdf`);
   };
 
-  const handleDownloadBrandedLabel = () => {
-    const blob = new Blob([buildBrandedLabelHtml()], {
-      type: "text/html;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `label-${awb || order.orderNo}.html`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const handlePrintBrandedLabel = async () => {
+    setPrinting(true);
+    try {
+      const assets = await buildLabelAssets();
+      const win = window.open("", "_blank", "width=380,height=680");
+      if (!win) return;
+      win.document.open();
+      win.document.write(build80mmLabelHtml(assets));
+      win.document.close();
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const handleDownloadPdfLabel = async () => {
+    setGeneratingPdf(true);
+    try {
+      await render80mmPdf();
+    } finally {
+      setGeneratingPdf(false);
+    }
   };
 
   return (
@@ -176,7 +564,7 @@ export function ShippingLabelModal({
               Shipping Label — {order.orderNo}
             </h2>
             <p className="text-[11px] text-neutral-500">
-              {order.courierName || "Courier"} • AWB:{" "}
+              {courierName} • AWB:{" "}
               <span className="font-mono font-semibold text-[#141414]">
                 {order.awbCode || "—"}
               </span>
@@ -190,31 +578,54 @@ export function ShippingLabelModal({
         {order.awbCode ? (
           <div className="mt-5 space-y-3">
             <p className="text-neutral-600">
-              Print the **AMiN-branded label** (matches your ShipPrime template
-              with logo &amp; footer) or download ShipPrime&apos;s official PDF.
+              Formatted specifically for <strong>80mm thermal printers</strong>{" "}
+              with scannable Code128 barcode, QR code, and AMiN branding.
             </p>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
-                onClick={handlePrintBrandedLabel}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0E0E10] px-3 py-2.5 font-semibold text-[#D6B166] hover:bg-[#B88933] hover:text-white"
+                disabled={printing}
+                onClick={() => void handlePrintBrandedLabel()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0E0E10] px-3 py-2.5 font-semibold text-[#D6B166] hover:bg-[#B88933] hover:text-white disabled:opacity-60"
               >
-                <Printer className="h-3.5 w-3.5" /> Print Label
+                {printing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Printer className="h-3.5 w-3.5" />
+                )}
+                Print 80mm Label
               </button>
               <button
                 type="button"
-                onClick={handleDownloadBrandedLabel}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C5A059] bg-[#FAF8F4] px-3 py-2.5 font-semibold text-[#8A6421] hover:bg-[#F4EFE6]"
+                disabled={generatingPdf}
+                onClick={() => void handleDownloadPdfLabel()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C5A059] bg-[#FAF8F4] px-3 py-2.5 font-semibold text-[#8A6421] hover:bg-[#F4EFE6] disabled:opacity-60"
               >
-                <ExternalLink className="h-3.5 w-3.5" /> Download Label
+                {generatingPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                Download PDF
               </button>
             </div>
+            {order.labelUrl && (
+              <a
+                href={order.labelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E8E2D7] bg-white px-3 py-2 text-[11px] font-semibold text-neutral-700 hover:border-[#B88933]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Open Official Courier
+                PDF
+              </a>
+            )}
           </div>
         ) : (
           <div className="mt-5 space-y-3">
             <p className="text-neutral-600">
-              Shipping label is not ready yet for this order. Open ShipPrime
-              fulfillment to generate the AWB &amp; label.
+              Shipping label is not ready yet for this order. Open order
+              dispatch to generate the AWB &amp; label.
             </p>
             <button
               type="button"
@@ -224,7 +635,7 @@ export function ShippingLabelModal({
               }}
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0E0E10] px-3 py-2.5 font-semibold text-[#D6B166]"
             >
-              <Truck className="h-3.5 w-3.5" /> Open Track / Label
+              <Truck className="h-3.5 w-3.5" /> Open Dispatch / Label
             </button>
           </div>
         )}
