@@ -45,6 +45,7 @@ export default function AdminMarketingPage() {
     permissions,
     banners,
     coupons,
+    products,
     settings,
     toggleBannerActive,
     saveBanner,
@@ -122,6 +123,8 @@ export default function AdminMarketingPage() {
   const [cMin, setCMin] = useState(1999);
   const [cExpiry, setCExpiry] = useState("2028-12-31");
   const [cCategories, setCCategories] = useState<string[]>([]);
+  const [cProductIds, setCProductIds] = useState<string[]>([]);
+  const [cProductSearch, setCProductSearch] = useState("");
 
   const [confirmDelete, setConfirmDelete] = useState<{
     kind: "banner" | "coupon";
@@ -219,6 +222,8 @@ export default function AdminMarketingPage() {
     setCMin(500);
     setCExpiry("2028-12-31");
     setCCategories([]);
+    setCProductIds([]);
+    setCProductSearch("");
     setCouponModal(true);
   };
 
@@ -231,6 +236,8 @@ export default function AdminMarketingPage() {
     setCMin(c.minOrder);
     setCExpiry((c.expiryDate || "2028-12-31").slice(0, 10));
     setCCategories(Array.isArray(c.applicableCategories) ? c.applicableCategories : []);
+    setCProductIds(Array.isArray(c.applicableProductIds) ? c.applicableProductIds : []);
+    setCProductSearch("");
     setCouponModal(true);
   };
 
@@ -249,6 +256,7 @@ export default function AdminMarketingPage() {
         expiryDate: cExpiry || "2028-12-31",
         isActive: true,
         applicableCategories: cCategories,
+        applicableProductIds: cProductIds,
       },
       isNew
     );
@@ -908,7 +916,7 @@ export default function AdminMarketingPage() {
                 <p className="text-neutral-500">{c.description}</p>
                 <div className="flex flex-wrap gap-1">
                   {Array.isArray(c.applicableCategories) &&
-                  c.applicableCategories.length > 0 ? (
+                  c.applicableCategories.length > 0 &&
                     c.applicableCategories.map((cat) => (
                       <span
                         key={cat}
@@ -916,12 +924,22 @@ export default function AdminMarketingPage() {
                       >
                         {cat}
                       </span>
-                    ))
-                  ) : (
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                      All Categories
-                    </span>
-                  )}
+                    ))}
+                  {Array.isArray(c.applicableProductIds) &&
+                    c.applicableProductIds.length > 0 && (
+                      <span className="rounded border border-[#C5A059] bg-[#FAF8F4] px-2 py-0.5 text-[10px] font-semibold text-[#8A641B]">
+                        {c.applicableProductIds.length} product
+                        {c.applicableProductIds.length === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  {(!Array.isArray(c.applicableCategories) ||
+                    c.applicableCategories.length === 0) &&
+                    (!Array.isArray(c.applicableProductIds) ||
+                      c.applicableProductIds.length === 0) && (
+                      <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                        All Categories &amp; Products
+                      </span>
+                    )}
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-neutral-500">
                   <span>Used {c.usageCount} times</span>
@@ -1057,7 +1075,7 @@ export default function AdminMarketingPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <form
             onSubmit={handleSaveCoupon}
-            className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-xs"
+            className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl bg-white p-6 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[#E8E2D7] pb-3">
               <h2 className="font-serif text-xl font-semibold">
@@ -1197,6 +1215,71 @@ export default function AdminMarketingPage() {
                     </button>
                   );
                 })}
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="font-semibold uppercase tracking-wider text-neutral-600">
+                  Applicable Products (Optional)
+                </label>
+                {cProductIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCProductIds([])}
+                    className="text-[10px] font-semibold text-neutral-500 underline hover:text-[#141414]"
+                  >
+                    Clear ({cProductIds.length})
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 text-[10px] text-neutral-500">
+                Choose specific products where this coupon applies (works together with sections/categories above).
+              </p>
+              <input
+                type="text"
+                value={cProductSearch}
+                onChange={(e) => setCProductSearch(e.target.value)}
+                placeholder="Search product name..."
+                className="mt-1.5 w-full border border-[#E8E2D7] px-3 py-1.5 text-xs outline-none focus:border-[#B88933]"
+              />
+              <div className="mt-1.5 max-h-36 space-y-1 overflow-y-auto rounded border border-[#E8E2D7] bg-[#FAF8F4] p-2">
+                {products
+                  .filter((p) => {
+                    const q = cProductSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      p.name.toLowerCase().includes(q) ||
+                      p.category.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((p) => {
+                    const checked = cProductIds.includes(p.id);
+                    return (
+                      <label
+                        key={p.id}
+                        className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-white"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setCProductIds((prev) =>
+                              prev.includes(p.id)
+                                ? prev.filter((id) => id !== p.id)
+                                : [...prev, p.id]
+                            )
+                          }
+                          className="h-3.5 w-3.5 accent-[#B88933]"
+                        />
+                        <span className="truncate font-medium text-[#141414]">
+                          {p.name}
+                        </span>
+                        <span className="ml-auto shrink-0 text-[10px] text-neutral-500">
+                          {p.category}
+                        </span>
+                      </label>
+                    );
+                  })}
               </div>
             </div>
             <div>

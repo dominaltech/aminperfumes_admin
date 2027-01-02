@@ -170,14 +170,14 @@ export function ShipprimeSettingsCard() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D7] pb-4">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#B88933]">
-            <Truck className="h-4 w-4" /> ShipPrime Logistics Integration
+            <Truck className="h-4 w-4" /> Courier Automation
           </p>
           <h2 className="mt-1 font-serif text-xl font-semibold">
-            Courier Automation, Pickup Warehouse &amp; Default Box Size
+            Pickup Warehouse &amp; Default Box Size
           </h2>
           <p className="text-xs text-neutral-500">
-            Configure live checkout shipping rates, auto-order push on Cashfree
-            payment, preferred couriers, and default parcel weight/dimensions.
+            Configure automatic order dispatch, pickup warehouse address, and
+            default parcel weight/dimensions.
           </p>
         </div>
 
@@ -192,7 +192,7 @@ export function ShipprimeSettingsCard() {
           ) : (
             <PlugZap className="h-3.5 w-3.5 text-[#B88933]" />
           )}
-          {testing ? "Testing..." : "Test ShipPrime & Wallet"}
+          {testing ? "Testing..." : "Test Courier & Wallet"}
         </button>
       </div>
 
@@ -208,7 +208,7 @@ export function ShipprimeSettingsCard() {
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-4 w-4" />
               {testResult.connected
-                ? `Connected to ShipPrime (${testResult.baseUrl || "https://api.shipprime.live"})`
+                ? "Courier connection active"
                 : `Connection issue: ${testResult.message}`}
             </span>
             {testResult.wallet && (
@@ -262,8 +262,7 @@ export function ShipprimeSettingsCard() {
               Auto-Create Order on Payment
             </p>
             <p className="mt-0.5 text-[11px] text-neutral-500">
-              Automatically pushes paid online orders to ShipPrime via{" "}
-              <code>POST /v1/forward</code>.
+              Automatically pushes paid online orders for dispatch.
             </p>
           </div>
           <input
@@ -298,42 +297,6 @@ export function ShipprimeSettingsCard() {
             className="mt-1 h-4 w-4 accent-[#C5A059]"
           />
         </label>
-      </div>
-
-      {/* Preferred Couriers */}
-      <div className="rounded-lg border border-[#E8E2D7] bg-[#FAF8F4] p-4 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-700">
-            Preferred Logistics Partners (<code>preferredTpls</code>)
-          </p>
-          <span className="text-[11px] text-neutral-500">
-            Perfumes / liquids: prefer surface partners like Xpressbees, DTDC,
-            Shadowfax, Delhivery.
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {allCourierChoices.map((courier) => {
-            const active = form.shipprimePreferredTpls.includes(courier);
-            return (
-              <label
-                key={courier}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? "border-[#121212] bg-[#121212] text-[#D6B166]"
-                    : "border-[#E8E2D7] bg-white text-neutral-600 hover:border-[#C5A059]"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={active}
-                  onChange={() => toggleCourier(courier)}
-                  className="sr-only"
-                />
-                {courier}
-              </label>
-            );
-          })}
-        </div>
       </div>
 
       {/* Pickup Warehouse Address */}
@@ -572,8 +535,8 @@ export function ShipprimeSettingsCard() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E2D7] pt-4">
         <p className="text-[11px] text-neutral-500">
-          Your ShipPrime account is securely connected. Changes here apply to
-          all new online orders.
+          Courier dispatch is securely connected. Changes here apply to all new
+          online orders.
         </p>
         <button
           type="submit"
@@ -581,7 +544,7 @@ export function ShipprimeSettingsCard() {
           className="inline-flex items-center gap-2 rounded-lg bg-[#121212] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#C5A059] hover:bg-neutral-800 disabled:opacity-60"
         >
           <Save className="h-3.5 w-3.5" />
-          {saving ? "Saving..." : "Save ShipPrime Settings"}
+          {saving ? "Saving..." : "Save Shipping Settings"}
         </button>
       </div>
     </form>

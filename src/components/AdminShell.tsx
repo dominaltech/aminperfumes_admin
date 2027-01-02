@@ -119,7 +119,7 @@ const ADMIN_NAV: NavItem[] = [
     permKey: "canViewReports",
   },
   {
-    label: "Delivery & ShipPrime",
+    label: "Delivery & Shipping",
     href: "/delivery",
     icon: Truck,
   },

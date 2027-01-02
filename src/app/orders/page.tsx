@@ -304,11 +304,11 @@ export default function AdminOrdersPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#C5A059] bg-white px-3 py-2 text-xs font-semibold text-[#141414] hover:bg-[#FAF8F4]"
             >
               <Truck className="h-3.5 w-3.5 text-[#B88933]" />
-              {settings?.shipprimeLiveRatesEnabled
-                ? `ShipPrime Live • ${settings.shipprimeDefaultWeightGrams}g`
-                : settings?.deliveryCharge
-                ? `Delivery Fee: ${formatINR(settings.deliveryCharge)}`
-                : "Delivery: Free"}
+              {settings?.deliveryCharge && settings.deliveryCharge > 0
+                ? settings.freeDeliveryAbove && settings.freeDeliveryAbove > 0
+                  ? `Delivery ${formatINR(settings.deliveryCharge)} • Free ${formatINR(settings.freeDeliveryAbove)}+`
+                  : `Delivery Fee: ${formatINR(settings.deliveryCharge)}`
+                : "Free Delivery"}
             </Link>
           )}
           <div className="flex rounded-lg border border-[#E8E2D7] bg-white p-1 text-xs font-semibold">

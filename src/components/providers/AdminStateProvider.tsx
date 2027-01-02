@@ -892,6 +892,7 @@ export function AdminStateProvider({ children }: { children: React.ReactNode }) 
       expiryDate: coupon.expiryDate,
       isActive: coupon.isActive,
       applicableCategories: coupon.applicableCategories ?? [],
+      applicableProductIds: coupon.applicableProductIds ?? [],
     };
     if (isNew) {
       await apiFetch("/marketing/coupons", {

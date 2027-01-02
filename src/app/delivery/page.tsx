@@ -11,10 +11,10 @@ export default function AdminDeliveryPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-serif text-2xl font-semibold sm:text-3xl">
-          Delivery &amp; ShipPrime
+          Delivery &amp; Shipping
         </h1>
         <p className="text-xs text-neutral-500">
-          Manage storefront shipping rules, live ShipPrime courier rates, pickup warehouse, and default box weight &amp; dimensions.
+          Manage universal delivery charge, Free Delivery threshold, pickup warehouse, and default box weight &amp; dimensions.
         </p>
       </div>
       <DeliveryChargesCard />

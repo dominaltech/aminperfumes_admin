@@ -48,10 +48,23 @@ export async function PATCH(
       : [];
   }
 
+  const prodPatch: Record<string, unknown> = {};
+  if (body.applicableProductIds !== undefined) {
+    prodPatch.applicableProductIds = Array.isArray(body.applicableProductIds)
+      ? Array.from(
+          new Set(
+            body.applicableProductIds
+              .map((pid) => String(pid ?? "").trim())
+              .filter(Boolean)
+          )
+        )
+      : [];
+  }
+
   const sb = getSupabaseAdmin();
   let { data, error } = await sb
     .from("Coupon")
-    .update({ ...basePatch, ...catPatch })
+    .update({ ...basePatch, ...catPatch, ...prodPatch })
     .eq("id", id)
     .select("*")
     .single();
@@ -59,12 +72,23 @@ export async function PATCH(
   if (error && isMissingColumnError(error)) {
     const retry = await sb
       .from("Coupon")
-      .update(basePatch)
+      .update({ ...basePatch, ...catPatch })
       .eq("id", id)
       .select("*")
       .single();
-    data = retry.data;
-    error = retry.error;
+    if (retry.error && isMissingColumnError(retry.error)) {
+      const retryBase = await sb
+        .from("Coupon")
+        .update(basePatch)
+        .eq("id", id)
+        .select("*")
+        .single();
+      data = retryBase.data;
+      error = retryBase.error;
+    } else {
+      data = retry.data;
+      error = retry.error;
+    }
   }
 
   if (error) {
@@ -74,6 +98,9 @@ export async function PATCH(
     ...data,
     applicableCategories: Array.isArray(data?.applicableCategories)
       ? data.applicableCategories
+      : [],
+    applicableProductIds: Array.isArray(data?.applicableProductIds)
+      ? data.applicableProductIds
       : [],
   });
 }

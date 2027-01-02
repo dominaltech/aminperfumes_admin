@@ -33,6 +33,9 @@ export async function GET(req: NextRequest) {
       applicableCategories: Array.isArray(c.applicableCategories)
         ? c.applicableCategories
         : [],
+      applicableProductIds: Array.isArray(c.applicableProductIds)
+        ? c.applicableProductIds
+        : [],
     }))
   );
 }
@@ -60,6 +63,15 @@ export async function POST(req: NextRequest) {
         )
       )
     : [];
+  const applicableProductIds = Array.isArray(body.applicableProductIds)
+    ? Array.from(
+        new Set(
+          body.applicableProductIds
+            .map((id) => String(id ?? "").trim())
+            .filter(Boolean)
+        )
+      )
+    : [];
 
   const baseInsert = {
     code: String(body.code ?? "").trim().toUpperCase(),
@@ -77,6 +89,7 @@ export async function POST(req: NextRequest) {
     .insert({
       ...baseInsert,
       applicableCategories,
+      applicableProductIds,
     })
     .select("*")
     .single();
@@ -84,11 +97,21 @@ export async function POST(req: NextRequest) {
   if (error && isMissingColumnError(error)) {
     const retry = await sb
       .from("Coupon")
-      .insert(baseInsert)
+      .insert({ ...baseInsert, applicableCategories })
       .select("*")
       .single();
-    data = retry.data;
-    error = retry.error;
+    if (retry.error && isMissingColumnError(retry.error)) {
+      const retryBase = await sb
+        .from("Coupon")
+        .insert(baseInsert)
+        .select("*")
+        .single();
+      data = retryBase.data;
+      error = retryBase.error;
+    } else {
+      data = retry.data;
+      error = retry.error;
+    }
   }
 
   if (error) {
@@ -99,5 +122,8 @@ export async function POST(req: NextRequest) {
     applicableCategories: Array.isArray(data?.applicableCategories)
       ? data.applicableCategories
       : applicableCategories,
+    applicableProductIds: Array.isArray(data?.applicableProductIds)
+      ? data.applicableProductIds
+      : applicableProductIds,
   });
 }

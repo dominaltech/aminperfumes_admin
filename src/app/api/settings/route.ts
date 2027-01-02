@@ -136,6 +136,16 @@ function buildShipprimeSettingsPatch(
   current: Record<string, unknown>
 ) {
   const patch: Record<string, unknown> = {};
+  if (body.deliveryCharge !== undefined) {
+    patch.deliveryChargePaise = rupeesToPaise(
+      Math.max(0, Number(body.deliveryCharge) || 0)
+    );
+  }
+  if (body.freeDeliveryAbove !== undefined) {
+    patch.freeDeliveryPaise = rupeesToPaise(
+      Math.max(0, Number(body.freeDeliveryAbove) || 0)
+    );
+  }
   if (body.codEnabled !== undefined) {
     patch.codEnabled = Boolean(body.codEnabled);
   }

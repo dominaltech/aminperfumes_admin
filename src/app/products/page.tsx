@@ -666,13 +666,8 @@ export default function AdminProductsPage() {
                     <p className="text-[11px] text-neutral-500">
                       {p.category} • {p.concentration} • {totalStock} units
                     </p>
-                    {p.showFreeDelivery && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                        <Truck className="h-3 w-3" /> Free Delivery
-                      </span>
-                    )}
                     {p.showOnWebsite === false && (
-                      <span className="mt-1 ml-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                      <span className="mt-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                         Hidden on Website
                       </span>
                     )}
@@ -1021,16 +1016,6 @@ export default function AdminProductsPage() {
                     className="h-4 w-4 accent-[#B88933]"
                   />
                   <span className="font-semibold">Show on Website</span>
-                </label>
-                <label className="inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-emerald-900">
-                  <input
-                    type="checkbox"
-                    checked={showFreeDelivery}
-                    onChange={(e) => setShowFreeDelivery(e.target.checked)}
-                    className="h-4 w-4 accent-emerald-700"
-                  />
-                  <Truck className="h-3.5 w-3.5 text-emerald-700" />
-                  <span>Show &ldquo;Free Delivery Across India&rdquo;</span>
                 </label>
               </div>
 
